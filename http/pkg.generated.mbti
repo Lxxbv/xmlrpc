@@ -1,0 +1,54 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "Lxxbv/xmlrpc/http"
+
+import {
+  "Lxxbv/xmlrpc/rpc",
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn decode_http_request(Bytes) -> HttpRequest raise HttpError
+
+pub fn decode_http_response(Bytes) -> HttpResponse raise HttpError
+
+pub fn encode_http_request(HttpRequest) -> Bytes
+
+pub fn encode_http_response(HttpResponse) -> Bytes
+
+pub fn handle_http_request(@rpc.Dispatcher, Bytes) -> Bytes
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub suberror HttpError {
+  InvalidRequestLine(String)
+  MethodNotAllowed(String)
+  InvalidStatusLine(String)
+  InvalidHeader(String)
+  MissingHeader(String)
+  InvalidContentType(String)
+  ContentLengthMismatch(Int32, Int32)
+  InvalidUtf8(String)
+}
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub struct HttpRequest {
+  path : String
+  host : String
+  user_agent : String
+  body : String
+}
+pub fn HttpRequest::new(String, String, String, user_agent? : String) -> Self
+
+#derive(Eq, @debug.Debug)
+pub struct HttpResponse {
+  status_code : Int32
+  reason : String
+  server : String
+  body : String
+}
+pub fn HttpResponse::ok(String, server? : String) -> Self
+
+// Type aliases
+
+// Traits

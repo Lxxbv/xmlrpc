@@ -1,0 +1,6 @@
+import {
+  "Lxxbv/xmlrpc",
+  "Lxxbv/xmlrpc/rpc",
+}
+
+pkgtype(kind: "executable")

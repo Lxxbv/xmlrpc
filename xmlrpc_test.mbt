@@ -1,0 +1,402 @@
+///|
+fn decode_value_fails(s : String) -> Bool {
+  try {
+    let _ = @xmlrpc.decode_value(s)
+    false
+  } catch {
+    _ => true
+  }
+}
+
+///|
+fn decode_call_fails(s : String) -> Bool {
+  try {
+    let _ = @xmlrpc.decode_call(s)
+    false
+  } catch {
+    _ => true
+  }
+}
+
+///|
+fn decode_response_fails(s : String) -> Bool {
+  try {
+    let _ = @xmlrpc.decode_response(s)
+    false
+  } catch {
+    _ => true
+  }
+}
+
+///|
+fn encode_value_fails(v : @xmlrpc.Value) -> Bool {
+  try {
+    let _ = @xmlrpc.encode_value(v)
+    false
+  } catch {
+    _ => true
+  }
+}
+
+///|
+fn encode_call_fails(c : @xmlrpc.MethodCall) -> Bool {
+  try {
+    let _ = @xmlrpc.encode_call(c)
+    false
+  } catch {
+    _ => true
+  }
+}
+
+///|
+test "round-trip all 6 scalar types and nested composite types" {
+  let dt = @xmlrpc.DateTime::new(2026, 12, 19, 17, 30, 5)
+  let raw_bytes = Bytes::from_array([
+    b'\x00', b'\x01', b'\x02', b'\xFE', b'\xFF', b'H', b'i',
+  ])
+  let inner_struct : Map[String, @xmlrpc.Value] = {
+    "flag": @xmlrpc.Value::bool(true),
+    "off": @xmlrpc.Value::bool(false),
+    "empty_arr": @xmlrpc.Value::array([]),
+    "empty_map": @xmlrpc.Value::struct_(Map([])),
+  }
+  let top_struct : Map[String, @xmlrpc.Value] = {
+    "i_min": @xmlrpc.Value::int(-2147483648),
+    "i_max": @xmlrpc.Value::int(2147483647),
+    "pi": @xmlrpc.Value::double(-12.214),
+    "tiny": @xmlrpc.Value::double(0.0000001),
+    "text": @xmlrpc.Value::string("Hello <XML> & \"中文\" 😀\r\nline2"),
+    "when": @xmlrpc.Value::datetime(dt),
+    "bin": @xmlrpc.Value::base64(raw_bytes),
+    "nested": @xmlrpc.Value::array([
+      @xmlrpc.Value::struct_(inner_struct),
+      @xmlrpc.Value::array([@xmlrpc.Value::int(1), @xmlrpc.Value::string("a")]),
+    ]),
+  }
+  let call = @xmlrpc.MethodCall::new("examples.echo_all:v1/test", [
+    @xmlrpc.Value::struct_(top_struct),
+  ])
+  let encoded = @xmlrpc.encode_call(call)
+  // Ensure no scientific notation in encoded output
+  assert_true(!encoded.contains("e-"))
+  assert_true(!encoded.contains("E-"))
+  let decoded = @xmlrpc.decode_call(encoded)
+  assert_eq(decoded, call)
+}
+
+///|
+test "round-trip success and fault methodResponse" {
+  let ok = @xmlrpc.MethodResponse::success(
+    @xmlrpc.Value::string("South Dakota"),
+  )
+  let ok_xml = @xmlrpc.encode_response(ok)
+  assert_eq(@xmlrpc.decode_response(ok_xml), ok)
+
+  let err = @xmlrpc.MethodResponse::fault(4, "Too many parameters.")
+  let err_xml = @xmlrpc.encode_response(err)
+  assert_eq(@xmlrpc.decode_response(err_xml), err)
+}
+
+///|
+test "spec-allowed alternative encodings" {
+  // 1. Untyped <value> defaults to <string> preserving whitespace
+  assert_eq(
+    @xmlrpc.decode_value("<value>hello</value>"),
+    @xmlrpc.Value::string("hello"),
+  )
+  assert_eq(@xmlrpc.decode_value("<value></value>"), @xmlrpc.Value::string(""))
+  assert_eq(@xmlrpc.decode_value("<value/>"), @xmlrpc.Value::string(""))
+  assert_eq(
+    @xmlrpc.decode_value("<value>  padded  </value>"),
+    @xmlrpc.Value::string("  padded  "),
+  )
+  assert_eq(
+    @xmlrpc.decode_value("<value><string/></value>"),
+    @xmlrpc.Value::string(""),
+  )
+
+  // 2. Both <i4> and <int> with optional +/- and leading zeros
+  assert_eq(
+    @xmlrpc.decode_value("<value><i4>42</i4></value>"),
+    @xmlrpc.Value::int(42),
+  )
+  assert_eq(
+    @xmlrpc.decode_value("<value><int>42</int></value>"),
+    @xmlrpc.Value::int(42),
+  )
+  assert_eq(
+    @xmlrpc.decode_value("<value><int>+42</int></value>"),
+    @xmlrpc.Value::int(42),
+  )
+  assert_eq(
+    @xmlrpc.decode_value("<value><i4>007</i4></value>"),
+    @xmlrpc.Value::int(7),
+  )
+  assert_eq(
+    @xmlrpc.decode_value("<value><i4>-007</i4></value>"),
+    @xmlrpc.Value::int(-7),
+  )
+  assert_eq(
+    @xmlrpc.decode_value("<value><i4>+0</i4></value>"),
+    @xmlrpc.Value::int(0),
+  )
+  assert_eq(
+    @xmlrpc.decode_value("<value><i4>-0</i4></value>"),
+    @xmlrpc.Value::int(0),
+  )
+  assert_eq(
+    @xmlrpc.decode_value("<value><i4>-2147483648</i4></value>"),
+    @xmlrpc.Value::int(-2147483648),
+  )
+  assert_eq(
+    @xmlrpc.decode_value("<value><int>2147483647</int></value>"),
+    @xmlrpc.Value::int(2147483647),
+  )
+
+  // 3. Struct member order independence & empty struct/array self-closing forms
+  let s1 = @xmlrpc.decode_value(
+    "<value><struct><member><name>a</name><value><i4>1</i4></value></member><member><name>b</name><value>two</value></member></struct></value>",
+  )
+  let s2 = @xmlrpc.decode_value(
+    "<value><struct><member><value><string>two</string></value><name>b</name></member><member><name>a</name><value><int>1</int></value></member></struct></value>",
+  )
+  assert_eq(s1, s2)
+  assert_eq(
+    @xmlrpc.decode_value("<value><struct/></value>"),
+    @xmlrpc.Value::struct_(Map([])),
+  )
+  assert_eq(
+    @xmlrpc.decode_value("<value><struct>  </struct></value>"),
+    @xmlrpc.Value::struct_(Map([])),
+  )
+  assert_eq(
+    @xmlrpc.decode_value("<value><array><data/></array></value>"),
+    @xmlrpc.Value::array([]),
+  )
+  assert_eq(
+    @xmlrpc.decode_value("<value><array><data></data></array></value>"),
+    @xmlrpc.Value::array([]),
+  )
+
+  // 4. Base64 with embedded whitespace/newlines and empty base64
+  let b64_val = @xmlrpc.decode_value(
+    "<value><base64>\n  SGVs\r\n  bG8g\tV29y\n  bGQ=\n</base64></value>",
+  )
+  assert_eq(b64_val, @xmlrpc.Value::base64(b"Hello World"))
+  assert_eq(
+    @xmlrpc.decode_value("<value><base64/></value>"),
+    @xmlrpc.Value::base64(Bytes::make(0, b'\x00')),
+  )
+
+  // 5. Leap year Feb 29 is valid
+  let leap = @xmlrpc.decode_value(
+    "<value><dateTime.iso8601>20240229T23:59:59</dateTime.iso8601></value>",
+  )
+  assert_eq(
+    leap,
+    @xmlrpc.Value::datetime(@xmlrpc.DateTime::new(2024, 2, 29, 23, 59, 59)),
+  )
+
+  // 6. <methodCall> without <params> or with empty <params/>
+  let c1 = @xmlrpc.decode_call(
+    "<?xml version=\"1.0\"?><methodCall><methodName>ping</methodName></methodCall>",
+  )
+  assert_eq(c1, @xmlrpc.MethodCall::new("ping", []))
+  let c2 = @xmlrpc.decode_call(
+    "<methodCall><methodName>ping</methodName><params/></methodCall>",
+  )
+  assert_eq(c2, @xmlrpc.MethodCall::new("ping", []))
+}
+
+///|
+test "reject forbidden integer literals" {
+  // Whitespace around or inside
+  assert_true(decode_value_fails("<value><i4> 42</i4></value>"))
+  assert_true(decode_value_fails("<value><i4>42 </i4></value>"))
+  assert_true(decode_value_fails("<value><int>1 2</int></value>"))
+  // Decimal point / non-digits / empty / sign-only
+  assert_true(decode_value_fails("<value><i4>1.0</i4></value>"))
+  assert_true(decode_value_fails("<value><i4>12a</i4></value>"))
+  assert_true(decode_value_fails("<value><i4></i4></value>"))
+  assert_true(decode_value_fails("<value><i4>+</i4></value>"))
+  assert_true(decode_value_fails("<value><i4>-</i4></value>"))
+  // Out of 32-bit signed range
+  assert_true(decode_value_fails("<value><i4>2147483648</i4></value>"))
+  assert_true(decode_value_fails("<value><int>-2147483649</int></value>"))
+  assert_true(
+    decode_value_fails("<value><i4>99999999999999999999</i4></value>"),
+  )
+}
+
+///|
+test "reject forbidden double literals and non-finite encoding" {
+  // Scientific notation forbidden by XML-RPC spec
+  assert_true(decode_value_fails("<value><double>1e5</double></value>"))
+  assert_true(decode_value_fails("<value><double>1.2E-3</double></value>"))
+  assert_true(decode_value_fails("<value><double>1e0</double></value>"))
+  // Inf / Infinity / NaN forbidden
+  assert_true(decode_value_fails("<value><double>Inf</double></value>"))
+  assert_true(decode_value_fails("<value><double>-Inf</double></value>"))
+  assert_true(decode_value_fails("<value><double>Infinity</double></value>"))
+  assert_true(decode_value_fails("<value><double>-Infinity</double></value>"))
+  assert_true(decode_value_fails("<value><double>NaN</double></value>"))
+  // Whitespace / malformed
+  assert_true(decode_value_fails("<value><double> 1.5</double></value>"))
+  assert_true(decode_value_fails("<value><double>1.5 </double></value>"))
+  assert_true(decode_value_fails("<value><double>.</double></value>"))
+  assert_true(decode_value_fails("<value><double>1.2.3</double></value>"))
+  assert_true(decode_value_fails("<value><double></double></value>"))
+  // Encoding NaN / Infinity must also be rejected
+  assert_true(encode_value_fails(@xmlrpc.Value::double(0.0 / 0.0)))
+  assert_true(encode_value_fails(@xmlrpc.Value::double(1.0 / 0.0)))
+  assert_true(encode_value_fails(@xmlrpc.Value::double(-1.0 / 0.0)))
+}
+
+///|
+test "reject forbidden boolean literals" {
+  assert_true(decode_value_fails("<value><boolean>true</boolean></value>"))
+  assert_true(decode_value_fails("<value><boolean>false</boolean></value>"))
+  assert_true(decode_value_fails("<value><boolean>2</boolean></value>"))
+  assert_true(decode_value_fails("<value><boolean>-1</boolean></value>"))
+  assert_true(decode_value_fails("<value><boolean> 1</boolean></value>"))
+  assert_true(decode_value_fails("<value><boolean>0 </boolean></value>"))
+  assert_true(decode_value_fails("<value><boolean></boolean></value>"))
+}
+
+///|
+test "reject forbidden methodName on decode and encode" {
+  let bad_names = [
+    "", "hello world", "foo-bar", "a?b", "a@b", "中文方法", " leading", "trailing ",
+  ]
+  for name in bad_names {
+    assert_true(
+      decode_call_fails(
+        "<methodCall><methodName>" + name + "</methodName></methodCall>",
+      ),
+    )
+    assert_true(encode_call_fails(@xmlrpc.MethodCall::new(name, [])))
+  }
+}
+
+///|
+test "reject forbidden dateTime.iso8601 literals" {
+  let bad_dates = [
+    "1998-07-17T14:08:55", // dashes not allowed in XML-RPC canonical format
+     "19980717 14:08:55", // missing T
+     "19980717T14:08:55Z", // timezone suffix
+     "19980017T14:08:55", // month 00
+     "19981317T14:08:55", // month 13
+     "20230229T12:00:00", // non-leap year Feb 29
+     "20240431T12:00:00", // April 31
+     "20240100T12:00:00", // day 00
+     "20240101T24:00:00", // hour 24
+     "20240101T12:60:00", // minute 60
+     "20240101T12:00:60", // second 60
+     " 20240101T12:00:00", // leading space
+     "",
+  ]
+  for dt in bad_dates {
+    assert_true(
+      decode_value_fails(
+        "<value><dateTime.iso8601>" + dt + "</dateTime.iso8601></value>",
+      ),
+    )
+  }
+}
+
+///|
+test "reject forbidden base64 literals" {
+  assert_true(decode_value_fails("<value><base64>ABC</base64></value>"))
+  assert_true(decode_value_fails("<value><base64>AB$D</base64></value>"))
+  assert_true(decode_value_fails("<value><base64>A===</base64></value>"))
+  assert_true(decode_value_fails("<value><base64>AB=C</base64></value>"))
+  assert_true(decode_value_fails("<value><base64>SGVs=SGVs</base64></value>"))
+}
+
+///|
+test "reject forbidden methodResponse and fault structures" {
+  // Empty methodResponse
+  assert_true(decode_response_fails("<methodResponse/>"))
+  assert_true(decode_response_fails("<methodResponse></methodResponse>"))
+  // Empty <params/> (must have exactly 1 <param>)
+  assert_true(
+    decode_response_fails("<methodResponse><params/></methodResponse>"),
+  )
+  // Multiple <param> elements in response
+  assert_true(
+    decode_response_fails(
+      "<methodResponse><params><param><value><i4>1</i4></value></param><param><value><i4>2</i4></value></param></params></methodResponse>",
+    ),
+  )
+  // Both <params> and <fault>
+  assert_true(
+    decode_response_fails(
+      "<methodResponse><params><param><value><i4>1</i4></value></param></params><fault><value><struct><member><name>faultCode</name><value><i4>1</i4></value></member><member><name>faultString</name><value><string>x</string></value></member></struct></value></fault></methodResponse>",
+    ),
+  )
+  // Fault value is not a struct
+  assert_true(
+    decode_response_fails(
+      "<methodResponse><fault><value><string>boom</string></value></fault></methodResponse>",
+    ),
+  )
+  // Fault missing faultString
+  assert_true(
+    decode_response_fails(
+      "<methodResponse><fault><value><struct><member><name>faultCode</name><value><i4>1</i4></value></member></struct></value></fault></methodResponse>",
+    ),
+  )
+  // Fault missing faultCode
+  assert_true(
+    decode_response_fails(
+      "<methodResponse><fault><value><struct><member><name>faultString</name><value><string>err</string></value></member></struct></value></fault></methodResponse>",
+    ),
+  )
+  // Fault has extra third member
+  assert_true(
+    decode_response_fails(
+      "<methodResponse><fault><value><struct><member><name>faultCode</name><value><i4>1</i4></value></member><member><name>faultString</name><value><string>err</string></value></member><member><name>extra</name><value><i4>2</i4></value></member></struct></value></fault></methodResponse>",
+    ),
+  )
+  // Fault wrong types (faultCode as string, faultString as int)
+  assert_true(
+    decode_response_fails(
+      "<methodResponse><fault><value><struct><member><name>faultCode</name><value><string>1</string></value></member><member><name>faultString</name><value><string>err</string></value></member></struct></value></fault></methodResponse>",
+    ),
+  )
+  assert_true(
+    decode_response_fails(
+      "<methodResponse><fault><value><struct><member><name>faultCode</name><value><i4>1</i4></value></member><member><name>faultString</name><value><i4>2</i4></value></member></struct></value></fault></methodResponse>",
+    ),
+  )
+}
+
+///|
+test "reject malformed structures and non-standard extensions" {
+  // Non-standard <nil/> rejected
+  assert_true(decode_value_fails("<value><nil/></value>"))
+  // Missing <name> or <value> in <member>
+  assert_true(
+    decode_value_fails(
+      "<value><struct><member><name>a</name></member></struct></value>",
+    ),
+  )
+  assert_true(
+    decode_value_fails(
+      "<value><struct><member><value><i4>1</i4></value></member></struct></value>",
+    ),
+  )
+  // Duplicate struct member
+  assert_true(
+    decode_value_fails(
+      "<value><struct><member><name>a</name><value><i4>1</i4></value></member><member><name>a</name><value><i4>2</i4></value></member></struct></value>",
+    ),
+  )
+  // Array missing <data>
+  assert_true(decode_value_fails("<value><array></array></value>"))
+  // Multiple type tags inside <value>
+  assert_true(decode_value_fails("<value><i4>1</i4><string>a</string></value>"))
+  // Malformed XML
+  assert_true(decode_call_fails("<methodCall><methodName>a</methodCall>"))
+  assert_true(decode_call_fails("<methodCall></methodCall>"))
+}

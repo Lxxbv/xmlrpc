@@ -1,0 +1,119 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "Lxxbv/xmlrpc"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn base64_decode(String) -> Bytes raise XmlRpcError
+
+pub fn base64_encode(Bytes) -> String
+
+pub fn decode_call(String) -> MethodCall raise XmlRpcError
+
+pub fn decode_response(String) -> MethodResponse raise XmlRpcError
+
+pub fn decode_value(String) -> Value raise XmlRpcError
+
+pub fn encode_call(MethodCall) -> String raise XmlRpcError
+
+pub fn encode_response(MethodResponse) -> String raise XmlRpcError
+
+pub fn encode_value(Value) -> String raise XmlRpcError
+
+pub fn format_double(Double) -> String raise XmlRpcError
+
+pub fn parse_bool(String) -> Bool raise XmlRpcError
+
+pub fn parse_datetime(String) -> DateTime raise XmlRpcError
+
+pub fn parse_double(String) -> Double raise XmlRpcError
+
+pub fn parse_i4(String) -> Int32 raise XmlRpcError
+
+pub fn validate_method_name(String) -> Unit raise XmlRpcError
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub suberror XmlRpcError {
+  XmlParseError(String)
+  InvalidMethodName(String)
+  InvalidInt(String)
+  InvalidDouble(String)
+  InvalidBool(String)
+  InvalidDateTime(String)
+  InvalidBase64(String)
+  InvalidStructure(String)
+  InvalidFault(String)
+  UnsupportedType(String)
+  DuplicateMember(String)
+}
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub struct DateTime {
+  year : Int32
+  month : Int32
+  day : Int32
+  hour : Int32
+  minute : Int32
+  second : Int32
+}
+pub fn DateTime::new(Int32, Int32, Int32, Int32, Int32, Int32) -> Self raise XmlRpcError
+pub fn DateTime::parse(String) -> Self raise XmlRpcError
+pub fn DateTime::to_iso8601(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub struct Fault {
+  code : Int32
+  message : String
+}
+pub fn Fault::new(Int32, String) -> Self
+
+#derive(Eq, @debug.Debug)
+pub struct MethodCall {
+  method_name : String
+  params : Array[Value]
+}
+pub fn MethodCall::new(String, Array[Value]) -> Self
+
+#derive(Eq, @debug.Debug)
+pub enum MethodResponse {
+  Success(Value)
+  Fault(Fault)
+}
+pub fn MethodResponse::fault(Int32, String) -> Self
+pub fn MethodResponse::success(Value) -> Self
+
+#derive(Eq, @debug.Debug)
+pub enum Value {
+  Int(Int32)
+  Bool(Bool)
+  String(String)
+  Double(Double)
+  DateTime(DateTime)
+  Base64(Bytes)
+  Array(Array[Value])
+  Struct(Map[String, Value])
+}
+pub fn Value::array(Array[Self]) -> Self
+pub fn Value::as_array(Self) -> Array[Self]?
+pub fn Value::as_base64(Self) -> Bytes?
+pub fn Value::as_bool(Self) -> Bool?
+pub fn Value::as_datetime(Self) -> DateTime?
+pub fn Value::as_double(Self) -> Double?
+pub fn Value::as_int(Self) -> Int32?
+pub fn Value::as_string(Self) -> String?
+pub fn Value::as_struct(Self) -> Map[String, Self]?
+pub fn Value::base64(Bytes) -> Self
+pub fn Value::bool(Bool) -> Self
+pub fn Value::datetime(DateTime) -> Self
+pub fn Value::double(Double) -> Self
+pub fn Value::int(Int32) -> Self
+pub fn Value::string(String) -> Self
+pub fn Value::struct_(Map[String, Self]) -> Self
+
+// Type aliases
+
+// Traits

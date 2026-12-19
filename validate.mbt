@@ -83,6 +83,26 @@ pub fn parse_bool(s : String) -> Bool raise XmlRpcError {
 }
 
 ///|
+/// Validate that a string contains only legal XML 1.0 characters
+/// (rejecting NUL and forbidden C0 control characters).
+pub fn validate_xml_string(s : String) -> Unit raise XmlRpcError {
+  for c in s {
+    let cp = c.to_int()
+    let ok = cp == 0x9 ||
+      cp == 0xA ||
+      cp == 0xD ||
+      (cp >= 0x20 && cp <= 0xD7FF) ||
+      (cp >= 0xE000 && cp <= 0xFFFD) ||
+      (cp >= 0x10000 && cp <= 0x10FFFF)
+    if !ok {
+      raise InvalidStructure(
+        "illegal XML 1.0 control character U+\{cp} in string",
+      )
+    }
+  }
+}
+
+///|
 /// Strictly parse an XML-RPC `<double>`.
 /// Forbids whitespace, scientific notation (`e`/`E`), `Inf`, `Infinity`, and `NaN`.
 pub fn parse_double(s : String) -> Double raise XmlRpcError {
@@ -91,12 +111,14 @@ pub fn parse_double(s : String) -> Double raise XmlRpcError {
     raise InvalidDouble("empty double literal")
   }
   let mut idx = 0
+  let negative = chars[0] == '-'
   if chars[0] == '+' || chars[0] == '-' {
     idx = 1
   }
   if idx >= chars.length() {
     raise InvalidDouble("double literal has no digits: '\{s}'")
   }
+  let body_start = idx
   let mut has_dot = false
   let mut has_digit = false
   while idx < chars.length() {
@@ -118,7 +140,22 @@ pub fn parse_double(s : String) -> Double raise XmlRpcError {
       "double literal must contain at least one digit: '\{s}'",
     )
   }
-  let parsed = @string.parse_double(s) catch {
+  // Normalize optional leading '+', leading '.', and trailing '.' for
+  // consistent cross-backend parsing across wasm, wasm-gc, js, and native.
+  let norm = StringBuilder()
+  if negative {
+    norm.write_char('-')
+  }
+  if chars[body_start] == '.' {
+    norm.write_char('0')
+  }
+  for i = body_start; i < chars.length(); i = i + 1 {
+    norm.write_char(chars[i])
+  }
+  if chars[chars.length() - 1] == '.' {
+    norm.write_char('0')
+  }
+  let parsed = @string.parse_double(norm.to_string()) catch {
     _ => raise InvalidDouble("failed to parse double literal: '\{s}'")
   }
   if parsed.is_nan() || parsed.is_inf() {

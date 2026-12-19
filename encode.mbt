@@ -13,6 +13,7 @@ fn write_value(buf : StringBuilder, value : Value) -> Unit raise XmlRpcError {
       buf.write_string("</boolean>")
     }
     String(v) => {
+      validate_xml_string(v)
       buf.write_string("<string>")
       buf.write_string(@xml.escape_text(v))
       buf.write_string("</string>")
@@ -48,6 +49,7 @@ fn write_value(buf : StringBuilder, value : Value) -> Unit raise XmlRpcError {
       for k in keys {
         match map.get(k) {
           Some(v) => {
+            validate_xml_string(k)
             buf.write_string("<member><name>")
             buf.write_string(@xml.escape_text(k))
             buf.write_string("</name>")
@@ -106,6 +108,7 @@ pub fn encode_response(resp : MethodResponse) -> String raise XmlRpcError {
       buf.write_string("</param></params>")
     }
     Fault(f) => {
+      validate_xml_string(f.message)
       buf.write_string("<fault><value><struct>")
       buf.write_string("<member><name>faultCode</name><value><i4>")
       buf.write_string(f.code.to_string())

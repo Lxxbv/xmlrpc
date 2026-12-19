@@ -78,3 +78,14 @@ test "reject malformed xml inputs" {
   // Bad declaration
   assert_true(parse_fails("<?xml encoding=\"UTF-8\"?><a/>"))
 }
+
+///|
+test "reject DOCTYPE/XXE, invalid standalone declaration, and raw NUL" {
+  assert_true(
+    parse_fails("<!DOCTYPE foo [<!ENTITY xxe \"boom\">]><root>&xxe;</root>"),
+  )
+  assert_true(
+    parse_fails("<?xml version=\"1.0\" standalone=\"maybe\"?><root/>"),
+  )
+  assert_true(parse_fails("<root>\u{0000}</root>"))
+}

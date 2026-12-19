@@ -207,9 +207,15 @@ fn Parser::parse_xml_declaration(self : Parser) -> Unit raise XmlError {
         raise InvalidDeclaration("unsupported XML version: \{val}")
       }
       has_version = true
-    } else if attr_name == "encoding" || attr_name == "standalone" {
+    } else if attr_name == "encoding" {
       if val.length() == 0 {
-        raise InvalidDeclaration("empty '\{attr_name}' in XML declaration")
+        raise InvalidDeclaration("empty 'encoding' in XML declaration")
+      }
+    } else if attr_name == "standalone" {
+      if val != "yes" && val != "no" {
+        raise InvalidDeclaration(
+          "XML declaration 'standalone' must be 'yes' or 'no', got '\{val}'",
+        )
       }
     } else {
       raise InvalidDeclaration(
@@ -518,6 +524,12 @@ fn Parser::parse_element(
           has_text = true
         }
         Some(c) => {
+          if !is_valid_xml_char(c.to_int()) {
+            raise UnexpectedChar(
+              self.pos - 1,
+              "illegal XML 1.0 character U+\{c.to_int()}",
+            )
+          }
           text_buf.write_char(c)
           has_text = true
         }

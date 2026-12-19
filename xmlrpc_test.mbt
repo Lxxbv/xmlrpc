@@ -400,3 +400,83 @@ test "reject malformed structures and non-standard extensions" {
   assert_true(decode_call_fails("<methodCall><methodName>a</methodCall>"))
   assert_true(decode_call_fails("<methodCall></methodCall>"))
 }
+
+///|
+test "double edge literals, comments, char refs, and fault alternative encodings" {
+  // Signed / leading-dot / trailing-dot doubles
+  assert_eq(
+    @xmlrpc.decode_value("<value><double>+3.14</double></value>"),
+    @xmlrpc.Value::double(3.14),
+  )
+  assert_eq(
+    @xmlrpc.decode_value("<value><double>.5</double></value>"),
+    @xmlrpc.Value::double(0.5),
+  )
+  assert_eq(
+    @xmlrpc.decode_value("<value><double>-.5</double></value>"),
+    @xmlrpc.Value::double(-0.5),
+  )
+  assert_eq(
+    @xmlrpc.decode_value("<value><double>5.</double></value>"),
+    @xmlrpc.Value::double(5.0),
+  )
+  assert_eq(
+    @xmlrpc.decode_value("<value><double>0</double></value>"),
+    @xmlrpc.Value::double(0.0),
+  )
+  // Tiny double encodes without scientific notation and round-trips cleanly
+  let tiny = @xmlrpc.Value::double(0.000000000001)
+  let tiny_lit = @xmlrpc.format_double(0.000000000001)
+  assert_true(!tiny_lit.contains("e"))
+  assert_true(!tiny_lit.contains("E"))
+  let tiny_xml = @xmlrpc.encode_value(tiny)
+  assert_eq(@xmlrpc.decode_value(tiny_xml), tiny)
+
+  // Comments inside <value>
+  assert_eq(
+    @xmlrpc.decode_value("<value>hello<!-- comment -->world</value>"),
+    @xmlrpc.Value::string("helloworld"),
+  )
+  assert_eq(
+    @xmlrpc.decode_value("<value><!-- c --><i4>42</i4><!-- c --></value>"),
+    @xmlrpc.Value::int(42),
+  )
+  assert_true(decode_value_fails("<value>hello<i4>42</i4></value>"))
+  assert_true(decode_value_fails("<value><string>hi</string>extra</value>"))
+
+  // Character references inside scalar and struct member name
+  assert_eq(
+    @xmlrpc.decode_value("<value><i4>&#52;&#50;</i4></value>"),
+    @xmlrpc.Value::int(42),
+  )
+  assert_eq(
+    @xmlrpc.decode_value(
+      "<value><struct><member><name>a&amp;b</name><value>x&lt;y</value></member></struct></value>",
+    ),
+    @xmlrpc.Value::struct_({ "a&b": @xmlrpc.Value::string("x<y") }),
+  )
+
+  // Fault with <int>, untyped <value> for faultString, and reversed member order
+  let alt_fault = @xmlrpc.decode_response(
+    "<methodResponse><fault><value><struct><member><name>faultString</name><value>Too many parameters.</value></member><member><name>faultCode</name><value><int>4</int></value></member></struct></value></fault></methodResponse>",
+  )
+  assert_eq(alt_fault, @xmlrpc.MethodResponse::fault(4, "Too many parameters."))
+
+  // Reject XML 1.0 illegal control chars on encode and decode
+  assert_true(encode_value_fails(@xmlrpc.Value::string("bad\u{0000}nul")))
+  assert_true(
+    decode_value_fails("<value><string>bad\u{0000}nul</string></value>"),
+  )
+
+  // Reject mismatched root elements
+  assert_true(
+    decode_call_fails(
+      "<methodResponse><params><param><value><i4>1</i4></value></param></params></methodResponse>",
+    ),
+  )
+  assert_true(
+    decode_response_fails(
+      "<methodCall><methodName>ping</methodName></methodCall>",
+    ),
+  )
+}

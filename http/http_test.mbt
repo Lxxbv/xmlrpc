@@ -62,3 +62,24 @@ test "http rejects non-POST, wrong Content-Type, and Content-Length mismatch" {
     ),
   )
 }
+
+///|
+test "http rejects missing Host and overflowing Content-Length, accepts charset param" {
+  // Missing Host header
+  assert_true(
+    decode_req_fails(
+      b"POST /RPC2 HTTP/1.1\r\nContent-Type: text/xml\r\nContent-Length: 4\r\n\r\n<a/>",
+    ),
+  )
+  // Overflowing Content-Length
+  assert_true(
+    decode_req_fails(
+      b"POST /RPC2 HTTP/1.1\r\nHost: localhost\r\nContent-Type: text/xml\r\nContent-Length: 99999999999999999999\r\n\r\n<a/>",
+    ),
+  )
+  // Accept text/xml with charset parameter
+  let req = @http.decode_http_request(
+    b"POST /RPC2 HTTP/1.1\r\nHost: localhost\r\nContent-Type: text/xml; charset=utf-8\r\nContent-Length: 4\r\n\r\n<a/>",
+  )
+  assert_eq(req.body, "<a/>")
+}

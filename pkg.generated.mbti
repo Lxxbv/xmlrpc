@@ -34,6 +34,8 @@ pub fn parse_i4(String) -> Int32 raise XmlRpcError
 
 pub fn validate_method_name(String) -> Unit raise XmlRpcError
 
+pub fn validate_xml_string(String) -> Unit raise XmlRpcError
+
 // Errors
 #derive(Eq, @debug.Debug)
 pub suberror XmlRpcError {

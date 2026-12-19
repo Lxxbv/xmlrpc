@@ -93,14 +93,17 @@ fn parse_nonneg_int(s : String) -> Int32? {
   if chars.length() == 0 {
     return None
   }
-  let mut acc = 0
+  let mut acc : Int64 = 0L
   for c in chars {
     if c < '0' || c > '9' {
       return None
     }
-    acc = acc * 10 + (c.to_int() - '0'.to_int())
+    acc = acc * 10L + (c.to_int() - '0'.to_int()).to_int64()
+    if acc > 2147483647L {
+      return None
+    }
   }
-  Some(acc)
+  Some(acc.to_int())
 }
 
 ///|
@@ -293,7 +296,10 @@ pub fn decode_http_request(raw : Bytes) -> HttpRequest raise HttpError {
     raise ContentLengthMismatch(expected_len, body_bytes.length())
   }
   let body = decode_utf8_bytes(body_bytes)
-  let host = headers.get("host").unwrap_or("")
+  let host = match headers.get("host") {
+    Some(h) if h.length() > 0 => h
+    _ => raise MissingHeader("Host")
+  }
   let user_agent = headers.get("user-agent").unwrap_or("")
   { path, host, user_agent, body, }
 }

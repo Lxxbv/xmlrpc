@@ -1,0 +1,80 @@
+///|
+fn parse_fails(doc : String) -> Bool {
+  try {
+    let _ = @xml.parse_document(doc)
+    false
+  } catch {
+    _ => true
+  }
+}
+
+///|
+test "parse simple xml document with declaration and comments" {
+  let doc =
+    #|<?xml version="1.0" encoding="UTF-8"?>
+    #|<!-- leading comment -->
+    #|<root>
+    #|  <!-- inner comment -->
+    #|  <item>hello &amp; &lt;world&gt; &quot;quoted&quot; &apos;single&apos;</item>
+    #|  <empty/>
+    #|</root>
+    #|<!-- trailing comment -->
+  let root = @xml.parse_document(doc)
+  assert_eq(root.name, "root")
+  let elems = root.child_elements_strict().unwrap()
+  assert_eq(elems.length(), 2)
+  assert_eq(elems[0].name, "item")
+  assert_eq(elems[0].text_only(), Some("hello & <world> \"quoted\" 'single'"))
+  assert_eq(elems[1].name, "empty")
+  assert_eq(elems[1].text_only(), Some(""))
+}
+
+///|
+test "parse decimal and hexadecimal character references" {
+  let doc = "<msg>&#65;&#x42;&#x4E2D;&#25991;&#x1F600;&#13;&#10;</msg>"
+  let root = @xml.parse_document(doc)
+  assert_eq(root.text_only(), Some("AB中文😀\r\n"))
+}
+
+///|
+test "escape_text and round-trip with CR and special chars" {
+  let raw = "a < b & c > d\r\nline2"
+  let escaped = @xml.escape_text(raw)
+  assert_eq(escaped, "a &lt; b &amp; c &gt; d&#13;\nline2")
+  let parsed = @xml.parse_document("<v>" + escaped + "</v>")
+  assert_eq(parsed.text_only(), Some("a < b & c > d\r\nline2"))
+}
+
+///|
+test "reject malformed xml inputs" {
+  // Unclosed tag
+  assert_true(parse_fails("<root><child></root>"))
+  // Mismatched tag
+  assert_true(parse_fails("<a></b>"))
+  // Missing closing tag
+  assert_true(parse_fails("<a>hello"))
+  // Unknown entity
+  assert_true(parse_fails("<a>&unknown;</a>"))
+  // Unterminated entity
+  assert_true(parse_fails("<a>&amp</a>"))
+  // Bare ampersand
+  assert_true(parse_fails("<a>a & b</a>"))
+  // Invalid char refs: NUL, surrogate, out of range, empty, uppercase X
+  assert_true(parse_fails("<a>&#0;</a>"))
+  assert_true(parse_fails("<a>&#xD800;</a>"))
+  assert_true(parse_fails("<a>&#x110000;</a>"))
+  assert_true(parse_fails("<a>&#;</a>"))
+  assert_true(parse_fails("<a>&#x;</a>"))
+  assert_true(parse_fails("<a>&#X41;</a>"))
+  // Trailing content / multiple roots
+  assert_true(parse_fails("<a/><b/>"))
+  assert_true(parse_fails("<a/>extra"))
+  // Empty document
+  assert_true(parse_fails("   "))
+  // Illegal -- in comment
+  assert_true(parse_fails("<!-- a -- b --><a/>"))
+  // Unterminated comment
+  assert_true(parse_fails("<!-- nope<a/>"))
+  // Bad declaration
+  assert_true(parse_fails("<?xml encoding=\"UTF-8\"?><a/>"))
+}

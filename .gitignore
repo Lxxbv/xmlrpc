@@ -1,0 +1,20 @@
+# MoonBit build artifacts
+/_build
+/target
+/.mooncakes
+*.wasm
+*.wat
+
+# Local notes, plans, scratch files
+notes/
+plans/
+scratch/
+*.local.md
+*.tmp
+*.log
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -179,6 +179,16 @@ Caught RemoteFault: code=100, message="Division by zero"
 Caught RemoteFault: code=-32601, message="Method not found: math.pow"
 ```
 
+### 示例 3：跨语言互通标准测试向量（缩进格式化输出）
+
+```bash
+moon run examples/interop_vectors
+```
+
+输出可直接粘贴至 Python `xmlrpc.client.loads` 校验的标准 `<methodCall>`、成功 `<methodResponse>` 与 `<fault>` 格式化报文。
+
+更多报文语法与错误码详情见 [docs/wire-format.md](docs/wire-format.md)。
+
 ---
 
 ## 6. 明确不实现的非标准扩展（边界说明）

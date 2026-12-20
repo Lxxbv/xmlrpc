@@ -587,3 +587,24 @@ test "deep nesting, full 256-byte base64, multilingual utf-8, and century leap y
     ),
   )
 }
+
+///|
+test "MethodCall and MethodResponse OOP convenience methods" {
+  let call = @xmlrpc.MethodCall::new("demo.echo", [@xmlrpc.Value::int(99)])
+  let call_xml = call.to_xml()
+  assert_eq(@xmlrpc.MethodCall::from_xml(call_xml), call)
+  assert_eq(@xmlrpc.MethodCall::from_xml(call.to_pretty_xml()), call)
+
+  let ok = @xmlrpc.MethodResponse::success(@xmlrpc.Value::string("ok"))
+  assert_true(ok.is_success())
+  assert_true(!ok.is_fault())
+  assert_eq(ok.into_result(), Ok(@xmlrpc.Value::string("ok")))
+  assert_eq(@xmlrpc.MethodResponse::from_xml(ok.to_xml()), ok)
+  assert_eq(@xmlrpc.MethodResponse::from_xml(ok.to_pretty_xml()), ok)
+
+  let err = @xmlrpc.MethodResponse::fault(500, "boom")
+  assert_true(err.is_fault())
+  assert_true(!err.is_success())
+  assert_eq(err.into_result(), Err(@xmlrpc.Fault::new(500, "boom")))
+  assert_eq(@xmlrpc.MethodResponse::from_xml(err.to_xml()), err)
+}

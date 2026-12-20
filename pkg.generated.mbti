@@ -83,7 +83,10 @@ pub struct MethodCall {
   method_name : String
   params : Array[Value]
 }
+pub fn MethodCall::from_xml(String) -> Self raise XmlRpcError
 pub fn MethodCall::new(String, Array[Value]) -> Self
+pub fn MethodCall::to_pretty_xml(Self, indent? : Int32) -> String raise XmlRpcError
+pub fn MethodCall::to_xml(Self) -> String raise XmlRpcError
 
 #derive(Eq, @debug.Debug)
 pub enum MethodResponse {
@@ -91,7 +94,13 @@ pub enum MethodResponse {
   Fault(Fault)
 }
 pub fn MethodResponse::fault(Int32, String) -> Self
+pub fn MethodResponse::from_xml(String) -> Self raise XmlRpcError
+pub fn MethodResponse::into_result(Self) -> Result[Value, Fault]
+pub fn MethodResponse::is_fault(Self) -> Bool
+pub fn MethodResponse::is_success(Self) -> Bool
 pub fn MethodResponse::success(Value) -> Self
+pub fn MethodResponse::to_pretty_xml(Self, indent? : Int32) -> String raise XmlRpcError
+pub fn MethodResponse::to_xml(Self) -> String raise XmlRpcError
 
 #derive(Eq, @debug.Debug)
 pub enum Value {

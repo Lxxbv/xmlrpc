@@ -1,7 +1,7 @@
 ///|
 /// XML AST node: either an element or character data text.
 #derive(Debug, Eq)
-pub enum XmlNode {
+pub(all) enum XmlNode {
   Element(XmlElement)
   Text(String)
 }

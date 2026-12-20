@@ -41,9 +41,11 @@ pub struct XmlElement {
 pub fn XmlElement::child_elements_strict(Self) -> Array[Self]?
 pub fn XmlElement::new(String, Array[XmlNode]) -> Self
 pub fn XmlElement::text_only(Self) -> String?
+pub fn XmlElement::to_pretty_xml(Self, indent? : Int32) -> String
+pub fn XmlElement::to_xml_string(Self) -> String
 
 #derive(Eq, @debug.Debug)
-pub enum XmlNode {
+pub(all) enum XmlNode {
   Element(XmlElement)
   Text(String)
 }

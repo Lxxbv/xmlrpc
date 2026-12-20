@@ -89,3 +89,40 @@ test "reject DOCTYPE/XXE, invalid standalone declaration, and raw NUL" {
   )
   assert_true(parse_fails("<root>\u{0000}</root>"))
 }
+
+///|
+test "xml compact and pretty serializer round-trip" {
+  let doc = @xml.XmlElement::new("methodCall", [
+    @xml.XmlNode::Element(
+      @xml.XmlElement::new("methodName", [@xml.XmlNode::Text("demo.echo")]),
+    ),
+    @xml.XmlNode::Element(
+      @xml.XmlElement::new("params", [
+        @xml.XmlNode::Element(
+          @xml.XmlElement::new("param", [
+            @xml.XmlNode::Element(
+              @xml.XmlElement::new("value", [
+                @xml.XmlNode::Element(
+                  @xml.XmlElement::new("string", [
+                    @xml.XmlNode::Text("a < b & c"),
+                  ]),
+                ),
+              ]),
+            ),
+          ]),
+        ),
+      ]),
+    ),
+  ])
+  let compact = doc.to_xml_string()
+  assert_eq(
+    compact, "<methodCall><methodName>demo.echo</methodName><params><param><value><string>a &lt; b &amp; c</string></value></param></params></methodCall>",
+  )
+  let reparsed_compact = @xml.parse_document(compact)
+  assert_eq(reparsed_compact, doc)
+
+  let pretty = doc.to_pretty_xml(indent=2)
+  assert_true(pretty.contains("\n  <methodName>demo.echo</methodName>\n"))
+  let reparsed_pretty = @xml.parse_document(pretty)
+  assert_eq(reparsed_pretty.name, "methodCall")
+}

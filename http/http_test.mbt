@@ -83,3 +83,48 @@ test "http rejects missing Host and overflowing Content-Length, accepts charset 
   )
   assert_eq(req.body, "<a/>")
 }
+
+///|
+test "http case-insensitive headers, 405/400/200 dispatch, and utf-8 byte length" {
+  // Case-insensitive headers with charset
+  let mixed = b"POST /RPC2 HTTP/1.1\r\nHOST: Example.com\r\ncontent-type: TEXT/XML; Charset=UTF-8\r\nCONTENT-LENGTH: 4\r\n\r\n<a/>"
+  let parsed = @http.decode_http_request(mixed)
+  assert_eq(parsed.host, "Example.com")
+  assert_eq(parsed.body, "<a/>")
+
+  let server = @rpc.Dispatcher::new()
+  // Non-POST returns HTTP 405
+  let r405 = @http.decode_http_response(
+    @http.handle_http_request(
+      server, b"GET /RPC2 HTTP/1.1\r\nHost: localhost\r\nContent-Type: text/xml\r\nContent-Length: 0\r\n\r\n",
+    ),
+  )
+  assert_eq(r405.status_code, 405)
+
+  // Malformed HTTP returns HTTP 400
+  let r400 = @http.decode_http_response(
+    @http.handle_http_request(server, b"NOT_AN_HTTP_REQUEST"),
+  )
+  assert_eq(r400.status_code, 400)
+
+  // Malformed XML-RPC body still returns HTTP 200 OK with XML-RPC <fault> (-32700)
+  let bad_xml_req = @http.encode_http_request(
+    @http.HttpRequest::new("/RPC2", "localhost", "<methodCall><broken"),
+  )
+  let r200 = @http.decode_http_response(
+    @http.handle_http_request(server, bad_xml_req),
+  )
+  assert_eq(r200.status_code, 200)
+  match @xmlrpc.decode_response(r200.body) {
+    Fault(f) => assert_eq(f.code, @rpc.FAULT_PARSE_ERROR)
+    Success(_) => assert_true(false)
+  }
+
+  // Multi-byte UTF-8 body (Chinese + 4-byte emoji): Content-Length uses exact UTF-8 byte count
+  let emoji_body = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<methodCall><methodName>ping</methodName><params><param><value><string>月兔🚀</string></value></param></params></methodCall>"
+  let wire = @http.encode_http_request(
+    @http.HttpRequest::new("/RPC2", "localhost", emoji_body),
+  )
+  let dec = @http.decode_http_request(wire)
+  assert_eq(dec.body, emoji_body)
+}

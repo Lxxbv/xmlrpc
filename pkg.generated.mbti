@@ -18,7 +18,11 @@ pub fn decode_value(String) -> Value raise XmlRpcError
 
 pub fn encode_call(MethodCall) -> String raise XmlRpcError
 
+pub fn encode_call_pretty(MethodCall, indent? : Int32) -> String raise XmlRpcError
+
 pub fn encode_response(MethodResponse) -> String raise XmlRpcError
+
+pub fn encode_response_pretty(MethodResponse, indent? : Int32) -> String raise XmlRpcError
 
 pub fn encode_value(Value) -> String raise XmlRpcError
 

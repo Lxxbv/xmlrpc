@@ -122,3 +122,25 @@ pub fn encode_response(resp : MethodResponse) -> String raise XmlRpcError {
   buf.write_string("</methodResponse>")
   buf.to_string()
 }
+
+///|
+/// Encode an XML-RPC `<methodCall>` with human-readable indentation.
+pub fn encode_call_pretty(
+  call : MethodCall,
+  indent~ : Int32 = 2,
+) -> String raise XmlRpcError {
+  let compact = encode_call(call)
+  let root = parse_xml_root(compact)
+  "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" + root.to_pretty_xml(indent~)
+}
+
+///|
+/// Encode an XML-RPC `<methodResponse>` with human-readable indentation.
+pub fn encode_response_pretty(
+  resp : MethodResponse,
+  indent~ : Int32 = 2,
+) -> String raise XmlRpcError {
+  let compact = encode_response(resp)
+  let root = parse_xml_root(compact)
+  "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" + root.to_pretty_xml(indent~)
+}

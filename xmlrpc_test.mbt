@@ -513,3 +513,33 @@ test "Value query accessors and DateTime ordering" {
   assert_true(d2 < d3)
   assert_eq(Compare::compare(d1, d1), 0)
 }
+
+///|
+test "pretty encode_call and encode_response round-trip" {
+  let call = @xmlrpc.MethodCall::new("examples.inspect", [
+    @xmlrpc.Value::struct_({
+      "code": @xmlrpc.Value::int(7),
+      "note": @xmlrpc.Value::string("  keep spaces  "),
+    }),
+  ])
+  let pretty_call = @xmlrpc.encode_call_pretty(call)
+  assert_true(
+    pretty_call.contains("\n  <methodName>examples.inspect</methodName>\n"),
+  )
+  assert_eq(@xmlrpc.decode_call(pretty_call), call)
+
+  let ok = @xmlrpc.MethodResponse::success(
+    @xmlrpc.Value::array([
+      @xmlrpc.Value::bool(true),
+      @xmlrpc.Value::double(-2.5),
+    ]),
+  )
+  let pretty_ok = @xmlrpc.encode_response_pretty(ok)
+  assert_true(pretty_ok.contains("\n  <params>\n"))
+  assert_eq(@xmlrpc.decode_response(pretty_ok), ok)
+
+  let fault = @xmlrpc.MethodResponse::fault(404, "Not found")
+  let pretty_fault = @xmlrpc.encode_response_pretty(fault)
+  assert_true(pretty_fault.contains("\n  <fault>\n"))
+  assert_eq(@xmlrpc.decode_response(pretty_fault), fault)
+}

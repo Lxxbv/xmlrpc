@@ -77,3 +77,33 @@ test "dispatcher converts malformed xml into parse error fault" {
     Success(_) => assert_true(false)
   }
 }
+
+///|
+test "dispatcher register_value, unregister, and registry queries" {
+  let server = @rpc.Dispatcher::new()
+  server.register_value("kv.ping", fn(_) { Ok(@xmlrpc.Value::string("pong")) })
+  server.register_value("kv.fail", fn(_) {
+    Err(@xmlrpc.Fault::new(503, "unavailable"))
+  })
+  assert_eq(server.method_count(), 2)
+  assert_true(server.has_method("kv.ping"))
+  assert_eq(server.registered_methods().length(), 2)
+
+  let client = @rpc.Client::new(fn(req) { Ok(server.handle_xml(req)) })
+  assert_eq(client.call("kv.ping", []), @xmlrpc.Value::string("pong"))
+
+  let fail_res = try {
+    let _ = client.call("kv.fail", [])
+    None
+  } catch {
+    e => Some(e)
+  }
+  assert_eq(
+    fail_res,
+    Some(@rpc.RemoteFault(@xmlrpc.Fault::new(503, "unavailable"))),
+  )
+
+  assert_true(server.unregister("kv.ping"))
+  assert_true(!server.unregister("kv.ping"))
+  assert_eq(server.method_count(), 1)
+}

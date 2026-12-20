@@ -92,3 +92,44 @@ pub fn Dispatcher::handle_xml(
       }
   }
 }
+
+///|
+/// Convenience registration helper for handlers returning `Result[Value, Fault]`.
+pub fn Dispatcher::register_value(
+  self : Dispatcher,
+  method_name : String,
+  handler : (Array[@xmlrpc.Value]) -> Result[@xmlrpc.Value, @xmlrpc.Fault],
+) -> Unit raise @xmlrpc.XmlRpcError {
+  self.register(method_name, fn(params) {
+    match handler(params) {
+      Ok(v) => @xmlrpc.MethodResponse::success(v)
+      Err(f) => @xmlrpc.MethodResponse::fault(f.code, f.message)
+    }
+  })
+}
+
+///|
+/// Unregister a previously registered method. Returns true if it existed.
+pub fn Dispatcher::unregister(self : Dispatcher, method_name : String) -> Bool {
+  if self.handlers.contains(method_name) {
+    self.handlers.remove(method_name)
+    true
+  } else {
+    false
+  }
+}
+
+///|
+/// Return the number of registered methods on this dispatcher.
+pub fn Dispatcher::method_count(self : Dispatcher) -> Int32 {
+  self.handlers.length()
+}
+
+///|
+/// Return a sorted list of locally registered method names.
+pub fn Dispatcher::registered_methods(self : Dispatcher) -> Array[String] {
+  let names : Array[String] = []
+  self.handlers.each(fn(k, _) { names.push(k) })
+  names.sort()
+  names
+}

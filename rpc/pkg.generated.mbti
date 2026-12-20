@@ -40,8 +40,12 @@ pub struct Dispatcher {
 pub fn Dispatcher::dispatch_call(Self, @xmlrpc.MethodCall) -> @xmlrpc.MethodResponse
 pub fn Dispatcher::handle_xml(Self, String) -> String
 pub fn Dispatcher::has_method(Self, String) -> Bool
+pub fn Dispatcher::method_count(Self) -> Int32
 pub fn Dispatcher::new() -> Self
 pub fn Dispatcher::register(Self, String, (Array[@xmlrpc.Value]) -> @xmlrpc.MethodResponse) -> Unit raise @xmlrpc.XmlRpcError
+pub fn Dispatcher::register_value(Self, String, (Array[@xmlrpc.Value]) -> Result[@xmlrpc.Value, @xmlrpc.Fault]) -> Unit raise @xmlrpc.XmlRpcError
+pub fn Dispatcher::registered_methods(Self) -> Array[String]
+pub fn Dispatcher::unregister(Self, String) -> Bool
 
 // Type aliases
 

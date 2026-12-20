@@ -206,3 +206,103 @@ pub fn Value::as_struct(self : Value) -> Map[String, Value]? {
     _ => None
   }
 }
+
+///|
+pub impl Compare for DateTime with fn compare(self : DateTime, other : DateTime) -> Int32 {
+  let c_year = self.year.compare(other.year)
+  if c_year != 0 {
+    return c_year
+  }
+  let c_month = self.month.compare(other.month)
+  if c_month != 0 {
+    return c_month
+  }
+  let c_day = self.day.compare(other.day)
+  if c_day != 0 {
+    return c_day
+  }
+  let c_hour = self.hour.compare(other.hour)
+  if c_hour != 0 {
+    return c_hour
+  }
+  let c_min = self.minute.compare(other.minute)
+  if c_min != 0 {
+    return c_min
+  }
+  self.second.compare(other.second)
+}
+
+///|
+/// Look up a member by key if this value is a `Struct`.
+pub fn Value::get(self : Value, key : String) -> Value? {
+  match self {
+    Struct(m) => m.get(key)
+    _ => None
+  }
+}
+
+///|
+/// Look up an element by index if this value is an `Array` and the index is in bounds.
+pub fn Value::at(self : Value, index : Int32) -> Value? {
+  match self {
+    Array(arr) =>
+      if index >= 0 && index < arr.length() {
+        Some(arr[index])
+      } else {
+        None
+      }
+    _ => None
+  }
+}
+
+///|
+/// Return the length of an `Array`, `Struct`, `String`, or `Base64` value.
+pub fn Value::len(self : Value) -> Int32? {
+  match self {
+    Array(arr) => Some(arr.length())
+    Struct(m) => Some(m.length())
+    String(s) => Some(s.length())
+    Base64(b) => Some(b.length())
+    _ => None
+  }
+}
+
+///|
+pub fn Value::is_int(self : Value) -> Bool {
+  self is Int(_)
+}
+
+///|
+pub fn Value::is_bool(self : Value) -> Bool {
+  self is Bool(_)
+}
+
+///|
+pub fn Value::is_string(self : Value) -> Bool {
+  self is String(_)
+}
+
+///|
+pub fn Value::is_double(self : Value) -> Bool {
+  self is Double(_)
+}
+
+///|
+pub fn Value::is_datetime(self : Value) -> Bool {
+  self is DateTime(_)
+}
+
+///|
+pub fn Value::is_base64(self : Value) -> Bool {
+  self is Base64(_)
+}
+
+///|
+pub fn Value::is_array(self : Value) -> Bool {
+  self is Array(_)
+}
+
+///|
+pub fn Value::is_struct(self : Value) -> Bool {
+  self is Struct(_)
+}

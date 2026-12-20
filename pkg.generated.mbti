@@ -65,6 +65,7 @@ pub struct DateTime {
 pub fn DateTime::new(Int32, Int32, Int32, Int32, Int32, Int32) -> Self raise XmlRpcError
 pub fn DateTime::parse(String) -> Self raise XmlRpcError
 pub fn DateTime::to_iso8601(Self) -> String
+pub impl Compare for DateTime
 
 #derive(Eq, @debug.Debug)
 pub struct Fault {
@@ -108,11 +109,22 @@ pub fn Value::as_double(Self) -> Double?
 pub fn Value::as_int(Self) -> Int32?
 pub fn Value::as_string(Self) -> String?
 pub fn Value::as_struct(Self) -> Map[String, Self]?
+pub fn Value::at(Self, Int32) -> Self?
 pub fn Value::base64(Bytes) -> Self
 pub fn Value::bool(Bool) -> Self
 pub fn Value::datetime(DateTime) -> Self
 pub fn Value::double(Double) -> Self
+pub fn Value::get(Self, String) -> Self?
 pub fn Value::int(Int32) -> Self
+pub fn Value::is_array(Self) -> Bool
+pub fn Value::is_base64(Self) -> Bool
+pub fn Value::is_bool(Self) -> Bool
+pub fn Value::is_datetime(Self) -> Bool
+pub fn Value::is_double(Self) -> Bool
+pub fn Value::is_int(Self) -> Bool
+pub fn Value::is_string(Self) -> Bool
+pub fn Value::is_struct(Self) -> Bool
+pub fn Value::len(Self) -> Int32?
 pub fn Value::string(String) -> Self
 pub fn Value::struct_(Map[String, Self]) -> Self
 

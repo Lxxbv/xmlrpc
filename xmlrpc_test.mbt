@@ -480,3 +480,36 @@ test "double edge literals, comments, char refs, and fault alternative encodings
     ),
   )
 }
+
+///|
+test "Value query accessors and DateTime ordering" {
+  let obj = @xmlrpc.Value::struct_({
+    "items": @xmlrpc.Value::array([
+      @xmlrpc.Value::int(10),
+      @xmlrpc.Value::string("hi"),
+    ]),
+    "bin": @xmlrpc.Value::base64(b"abc"),
+  })
+  assert_true(obj.is_struct())
+  assert_eq(obj.len(), Some(2))
+  assert_eq(
+    obj.get("items").bind(fn(v) { v.at(0) }),
+    Some(@xmlrpc.Value::int(10)),
+  )
+  assert_eq(
+    obj.get("items").bind(fn(v) { v.at(1) }),
+    Some(@xmlrpc.Value::string("hi")),
+  )
+  assert_eq(obj.get("items").bind(fn(v) { v.at(2) }), None)
+  assert_eq(obj.get("items").bind(fn(v) { v.at(-1) }), None)
+  assert_eq(obj.get("missing"), None)
+  assert_eq(obj.get("bin").bind(fn(v) { v.len() }), Some(3))
+  assert_eq(@xmlrpc.Value::int(1).len(), None)
+
+  let d1 = @xmlrpc.DateTime::new(2026, 12, 19, 10, 0, 0)
+  let d2 = @xmlrpc.DateTime::new(2026, 12, 19, 10, 0, 1)
+  let d3 = @xmlrpc.DateTime::new(2027, 1, 1, 0, 0, 0)
+  assert_true(d1 < d2)
+  assert_true(d2 < d3)
+  assert_eq(Compare::compare(d1, d1), 0)
+}

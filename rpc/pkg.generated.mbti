@@ -17,6 +17,24 @@ pub const FAULT_METHOD_NOT_FOUND : Int32 = -32601
 
 pub const FAULT_PARSE_ERROR : Int32 = -32700
 
+pub fn expect_arity(Array[@xmlrpc.Value], Int32) -> Result[Unit, @xmlrpc.Fault]
+
+pub fn expect_array(Array[@xmlrpc.Value], Int32) -> Result[Array[@xmlrpc.Value], @xmlrpc.Fault]
+
+pub fn expect_base64(Array[@xmlrpc.Value], Int32) -> Result[Bytes, @xmlrpc.Fault]
+
+pub fn expect_bool(Array[@xmlrpc.Value], Int32) -> Result[Bool, @xmlrpc.Fault]
+
+pub fn expect_datetime(Array[@xmlrpc.Value], Int32) -> Result[@xmlrpc.DateTime, @xmlrpc.Fault]
+
+pub fn expect_double(Array[@xmlrpc.Value], Int32) -> Result[Double, @xmlrpc.Fault]
+
+pub fn expect_int(Array[@xmlrpc.Value], Int32) -> Result[Int32, @xmlrpc.Fault]
+
+pub fn expect_string(Array[@xmlrpc.Value], Int32) -> Result[String, @xmlrpc.Fault]
+
+pub fn expect_struct(Array[@xmlrpc.Value], Int32) -> Result[Map[String, @xmlrpc.Value], @xmlrpc.Fault]
+
 // Errors
 #derive(Eq, @debug.Debug)
 pub(all) suberror ClientError {

@@ -107,3 +107,33 @@ test "dispatcher register_value, unregister, and registry queries" {
   assert_true(!server.unregister("kv.ping"))
   assert_eq(server.method_count(), 1)
 }
+
+///|
+test "typed parameter extraction helpers" {
+  let dt = @xmlrpc.DateTime::new(2026, 12, 20, 20, 40, 0)
+  let params = [
+    @xmlrpc.Value::int(7),
+    @xmlrpc.Value::bool(true),
+    @xmlrpc.Value::string("hi"),
+    @xmlrpc.Value::double(2.5),
+    @xmlrpc.Value::datetime(dt),
+    @xmlrpc.Value::base64(b"xy"),
+    @xmlrpc.Value::array([]),
+    @xmlrpc.Value::struct_(Map([])),
+  ]
+  assert_eq(@rpc.expect_arity(params, 8), Ok(()))
+  assert_eq(@rpc.expect_int(params, 0), Ok(7))
+  assert_eq(@rpc.expect_bool(params, 1), Ok(true))
+  assert_eq(@rpc.expect_string(params, 2), Ok("hi"))
+  assert_eq(@rpc.expect_double(params, 3), Ok(2.5))
+  assert_eq(@rpc.expect_datetime(params, 4), Ok(dt))
+  assert_eq(@rpc.expect_base64(params, 5), Ok(b"xy"))
+  assert_eq(@rpc.expect_array(params, 6), Ok([]))
+  assert_eq(@rpc.expect_struct(params, 7), Ok(Map([])))
+
+  // Mismatch cases produce FAULT_INVALID_PARAMS (-32602)
+  assert_true(@rpc.expect_arity(params, 2) is Err(_))
+  assert_true(@rpc.expect_int(params, 2) is Err(_))
+  assert_true(@rpc.expect_string(params, 0) is Err(_))
+  assert_true(@rpc.expect_int(params, 99) is Err(_))
+}

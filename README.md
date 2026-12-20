@@ -191,17 +191,7 @@ moon run examples/interop_vectors
 
 ---
 
-## 6. 明确不实现的非标准扩展（边界说明）
-
-本库严格遵循核心 XML-RPC 1.0 规范，以下非标准扩展不在支持范围内：
-
-- 服务自省扩展（`system.listMethods`、`system.methodSignature`、`system.methodHelp`）
-- `<nil/>` 非标准空值扩展（解码时明确拒绝）
-- 批量调用扩展（`system.multicall`）
-
----
-
-## 7. 参考来源与许可证
+## 6. 参考来源与许可证
 
 - **协议规范**：[XML-RPC Specification](https://xmlrpc.com/spec.md)
 - **互通对照工具**：仅使用 Python 标准库 `xmlrpc.client` / `xmlrpc.server`（PSF License）进行双向差分与网络互通验证。

@@ -126,3 +126,15 @@ test "xml compact and pretty serializer round-trip" {
   let reparsed_pretty = @xml.parse_document(pretty)
   assert_eq(reparsed_pretty.name, "methodCall")
 }
+
+///|
+test "reject XML nesting deeper than limit without panicking" {
+  let buf = StringBuilder()
+  for i = 0; i < 270; i = i + 1 {
+    buf.write_string("<a>")
+  }
+  for i = 0; i < 270; i = i + 1 {
+    buf.write_string("</a>")
+  }
+  assert_true(parse_fails(buf.to_string()))
+}

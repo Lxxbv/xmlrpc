@@ -543,3 +543,47 @@ test "pretty encode_call and encode_response round-trip" {
   assert_true(pretty_fault.contains("\n  <fault>\n"))
   assert_eq(@xmlrpc.decode_response(pretty_fault), fault)
 }
+
+///|
+test "deep nesting, full 256-byte base64, multilingual utf-8, and century leap years" {
+  // 1. 40-level deep alternating array/struct round-trip
+  let mut deep = @xmlrpc.Value::string("leaf & <core>")
+  for i = 0; i < 20; i = i + 1 {
+    deep = @xmlrpc.Value::struct_({ "n": deep })
+    deep = @xmlrpc.Value::array([deep])
+  }
+  let deep_xml = @xmlrpc.encode_value(deep)
+  assert_eq(@xmlrpc.decode_value(deep_xml), deep)
+
+  // 2. Full 0x00..=0xFF byte range Base64 round-trip
+  let all_bytes_arr : Array[Byte] = []
+  for b = 0; b < 256; b = b + 1 {
+    all_bytes_arr.push(b.to_byte())
+  }
+  let all_bytes = Bytes::from_array(all_bytes_arr)
+  let b64_val = @xmlrpc.Value::base64(all_bytes)
+  assert_eq(@xmlrpc.decode_value(@xmlrpc.encode_value(b64_val)), b64_val)
+
+  // 3. Multilingual UTF-8 + ASCII punctuation + CR/LF round-trip
+  let text = "ASCII !\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~ 中文 日本語 한국어 🚀\r\n\tline2"
+  let str_val = @xmlrpc.Value::string(text)
+  assert_eq(@xmlrpc.decode_value(@xmlrpc.encode_value(str_val)), str_val)
+
+  // 4. Century leap-year rules: 2000 is leap, 1900 & 2100 are not
+  assert_eq(
+    @xmlrpc.decode_value(
+      "<value><dateTime.iso8601>20000229T12:00:00</dateTime.iso8601></value>",
+    ),
+    @xmlrpc.Value::datetime(@xmlrpc.DateTime::new(2000, 2, 29, 12, 0, 0)),
+  )
+  assert_true(
+    decode_value_fails(
+      "<value><dateTime.iso8601>19000229T12:00:00</dateTime.iso8601></value>",
+    ),
+  )
+  assert_true(
+    decode_value_fails(
+      "<value><dateTime.iso8601>21000229T12:00:00</dateTime.iso8601></value>",
+    ),
+  )
+}

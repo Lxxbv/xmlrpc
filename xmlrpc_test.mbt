@@ -608,3 +608,42 @@ test "MethodCall and MethodResponse OOP convenience methods" {
   assert_eq(err.into_result(), Err(@xmlrpc.Fault::new(500, "boom")))
   assert_eq(@xmlrpc.MethodResponse::from_xml(err.to_xml()), err)
 }
+
+///|
+test "XML-RPC messages with XML 1.0 processing instructions and DOCTYPE entities" {
+  let call_xml =
+    #|<?xml version="1.0" encoding="UTF-8"?>
+    #|<?xml-stylesheet type="text/xsl" href="rpc.xsl"?>
+    #|<!DOCTYPE methodCall [<!ENTITY greeting "Hello &amp; XML-RPC">]>
+    #|<methodCall>
+    #|  <?pi before-name?>
+    #|  <methodName>demo.echo</methodName>
+    #|  <params>
+    #|    <?pi inside-params?>
+    #|    <param>
+    #|      <value><?pi before-type?><string>&greeting;<?pi mid?>!</string><?pi after-type?></value>
+    #|    </param>
+    #|    <param>
+    #|      <value><i4>4<?pi split?>2</i4></value>
+    #|    </param>
+    #|  </params>
+    #|</methodCall>
+    #|<?pi epilog?>
+  let call = @xmlrpc.decode_call(call_xml)
+  assert_eq(
+    call,
+    @xmlrpc.MethodCall::new("demo.echo", [
+      @xmlrpc.Value::string("Hello & XML-RPC!"),
+      @xmlrpc.Value::int(42),
+    ]),
+  )
+
+  let resp_xml =
+    #|<?xml version="1.0"?>
+    #|<methodResponse>
+    #|  <?pi resp-pi?>
+    #|  <params><param><value>ok<?pi inline?>!</value></param></params>
+    #|</methodResponse>
+  let resp = @xmlrpc.decode_response(resp_xml)
+  assert_eq(resp, @xmlrpc.MethodResponse::success(@xmlrpc.Value::string("ok!")))
+}

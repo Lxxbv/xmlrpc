@@ -80,10 +80,59 @@ test "reject malformed xml inputs" {
 }
 
 ///|
-test "reject DOCTYPE/XXE, invalid standalone declaration, and raw NUL" {
+test "XML 1.0 processing instructions in prolog, elements, and epilog" {
+  let doc =
+    #|<?xml version="1.0" encoding="UTF-8"?>
+    #|<?xml-stylesheet type="text/xsl" href="style.xsl"?>
+    #|<?prolog-pi key="val"?>
+    #|<root>
+    #|  <?inner-pi?>
+    #|  <item>hello<?mid-pi some data?>world</item>
+    #|</root>
+    #|<?epilog-pi done?>
+  let root = @xml.parse_document(doc)
+  assert_eq(root.name, "root")
+  let elems = root.child_elements_strict().unwrap()
+  assert_eq(elems.length(), 1)
+  assert_eq(elems[0].text_only(), Some("helloworld"))
+
+  // Leading <?xml-stylesheet ...?> without XMLDecl is a valid PI
+  let styled = @xml.parse_document("<?xml-stylesheet href=\"a\"?><root/>")
+  assert_eq(styled.name, "root")
+
+  // Reject reserved xml PI targets and malformed PIs
+  assert_true(parse_fails("<?XML version=\"1.0\"?><root/>"))
+  assert_true(parse_fails("<root><?xml version=\"1.0\"?></root>"))
+  assert_true(parse_fails("<root><?pi-unclosed</root>"))
+  assert_true(parse_fails("<root><?pi\u{0000}?></root>"))
+}
+
+///|
+test "XML 1.0 DOCTYPE, internal entities, and XXE/cycle/duplicate-attr protection" {
+  // Valid DOCTYPE with internal general entity
+  let doc = "<!DOCTYPE root [<!ENTITY greet \"hello &amp; world\">]><root>&greet;</root>"
+  let root = @xml.parse_document(doc)
+  assert_eq(root.text_only(), Some("hello & world"))
+
+  // Valid DOCTYPE without internal subset
+  let simple_dt = @xml.parse_document("<!DOCTYPE root><root>ok</root>")
+  assert_eq(simple_dt.text_only(), Some("ok"))
+
+  // External SYSTEM entity cannot be expanded (XXE safe)
   assert_true(
-    parse_fails("<!DOCTYPE foo [<!ENTITY xxe \"boom\">]><root>&xxe;</root>"),
+    parse_fails(
+      "<!DOCTYPE foo [<!ENTITY xxe SYSTEM \"file:///etc/passwd\">]><root>&xxe;</root>",
+    ),
   )
+  // Recursive entity cycle rejected
+  assert_true(
+    parse_fails(
+      "<!DOCTYPE foo [<!ENTITY a \"&b;\"><!ENTITY b \"&a;\">]><root>&a;</root>",
+    ),
+  )
+  // Duplicate attribute rejected per XML 1.0 WFC
+  assert_true(parse_fails("<root a=\"1\" a=\"2\"/>"))
+  // Invalid standalone / raw NUL rejected
   assert_true(
     parse_fails("<?xml version=\"1.0\" standalone=\"maybe\"?><root/>"),
   )

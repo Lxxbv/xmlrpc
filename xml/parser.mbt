@@ -2,14 +2,22 @@
 const MAX_NESTING_DEPTH : Int32 = 256
 
 ///|
+const MAX_ENTITY_EXPANSION_CHARS : Int32 = 1048576
+
+///|
+const MAX_ENTITY_DEPTH : Int32 = 32
+
+///|
 priv struct Parser {
   chars : Array[Char]
   mut pos : Int32
+  entities : Map[String, String]
+  mut entity_expanded : Int32
 }
 
 ///|
 fn Parser::new(input : String) -> Parser {
-  { chars: input.to_array(), pos: 0, }
+  { chars: input.to_array(), pos: 0, entities: Map([]), entity_expanded: 0, }
 }
 
 ///|
@@ -69,6 +77,19 @@ fn Parser::skip_whitespace(self : Parser) -> Unit {
       _ => break
     }
   }
+}
+
+///|
+fn ascii_lower(s : String) -> String {
+  let buf = StringBuilder()
+  for c in s {
+    if c >= 'A' && c <= 'Z' {
+      buf.write_char(Int32::unsafe_to_char(c.to_int() + 32))
+    } else {
+      buf.write_char(c)
+    }
+  }
+  buf.to_string()
 }
 
 ///|
@@ -152,20 +173,70 @@ fn Parser::parse_comment(self : Parser) -> Unit raise XmlError {
     if self.starts_with("--") {
       raise InvalidComment("'--' is forbidden inside XML comments")
     }
-    self.pos += 1
+    match self.advance() {
+      Some(c) =>
+        if !is_valid_xml_char(c.to_int()) {
+          raise InvalidComment("illegal XML 1.0 character in comment")
+        }
+      None => break
+    }
   }
   raise UnexpectedEof("unterminated XML comment")
 }
 
 ///|
+/// Parse an XML 1.0 Processing Instruction (`<?target ...?>`).
+/// Rejects targets matching `xml` case-insensitively per XML 1.0 Production [17].
+fn Parser::parse_processing_instruction(self : Parser) -> Unit raise XmlError {
+  // Assumes starts_with("<?")
+  self.pos += 2
+  let target = self.parse_name()
+  if ascii_lower(target) == "xml" {
+    raise InvalidProcessingInstruction(
+      "PI target '\{target}' is reserved by XML 1.0",
+    )
+  }
+  if self.starts_with("?>") {
+    self.pos += 2
+    return
+  }
+  match self.peek() {
+    Some(c) if is_xml_whitespace(c) => self.pos += 1
+    Some(c) =>
+      raise InvalidProcessingInstruction(
+        "expected whitespace or '?>' after PI target '\{target}', got '\{c}'",
+      )
+    None => raise UnexpectedEof("unterminated processing instruction")
+  }
+  while !self.is_eof() {
+    if self.starts_with("?>") {
+      self.pos += 2
+      return
+    }
+    match self.advance() {
+      Some(c) =>
+        if !is_valid_xml_char(c.to_int()) {
+          raise InvalidProcessingInstruction(
+            "illegal XML 1.0 character U+\{c.to_int()} in processing instruction",
+          )
+        }
+      None => break
+    }
+  }
+  raise UnexpectedEof("unterminated processing instruction '<?\{target}'")
+}
+
+///|
 fn Parser::parse_xml_declaration(self : Parser) -> Unit raise XmlError {
-  // Assumes starts_with("<?xml")
+  // Assumes starts_with("<?xml") followed by whitespace or '?'
   self.pos += 5
   match self.peek() {
     Some(c) if is_xml_whitespace(c) => self.skip_whitespace()
     _ => raise InvalidDeclaration("expected whitespace after '<?xml'")
   }
   let mut has_version = false
+  let mut has_encoding = false
+  let mut has_standalone = false
   while !self.is_eof() {
     if self.starts_with("?>") {
       self.pos += 2
@@ -203,20 +274,37 @@ fn Parser::parse_xml_declaration(self : Parser) -> Unit raise XmlError {
     }
     let val = val_buf.to_string()
     if attr_name == "version" {
+      if has_version || has_encoding || has_standalone {
+        raise InvalidDeclaration(
+          "'version' must appear once and first in XML declaration",
+        )
+      }
       if val != "1.0" && val != "1.1" {
         raise InvalidDeclaration("unsupported XML version: \{val}")
       }
       has_version = true
     } else if attr_name == "encoding" {
+      if !has_version || has_encoding || has_standalone {
+        raise InvalidDeclaration(
+          "'encoding' must appear after 'version' and before 'standalone'",
+        )
+      }
       if val.length() == 0 {
         raise InvalidDeclaration("empty 'encoding' in XML declaration")
       }
+      has_encoding = true
     } else if attr_name == "standalone" {
+      if !has_version || has_standalone {
+        raise InvalidDeclaration(
+          "'standalone' must appear once after 'version'",
+        )
+      }
       if val != "yes" && val != "no" {
         raise InvalidDeclaration(
           "XML declaration 'standalone' must be 'yes' or 'no', got '\{val}'",
         )
       }
+      has_standalone = true
     } else {
       raise InvalidDeclaration(
         "unexpected attribute '\{attr_name}' in XML declaration",
@@ -239,6 +327,155 @@ fn Parser::parse_xml_declaration(self : Parser) -> Unit raise XmlError {
 }
 
 ///|
+fn Parser::parse_quoted_literal(self : Parser) -> String raise XmlError {
+  let quote = match self.advance() {
+    Some('"') => '"'
+    Some('\'') => '\''
+    Some(c) =>
+      raise InvalidDoctype("expected quoted literal, got '\{c}' at \{self.pos}")
+    None => raise UnexpectedEof("expected quoted literal")
+  }
+  let buf = StringBuilder()
+  while !self.is_eof() {
+    match self.advance() {
+      Some(c) if c == quote => return buf.to_string()
+      Some(c) => {
+        if !is_valid_xml_char(c.to_int()) {
+          raise InvalidDoctype("illegal XML 1.0 character in literal")
+        }
+        buf.write_char(c)
+      }
+      None => break
+    }
+  }
+  raise UnexpectedEof("unterminated quoted literal")
+}
+
+///|
+fn Parser::skip_markup_decl_rest(self : Parser) -> Unit raise XmlError {
+  while !self.is_eof() {
+    match self.peek() {
+      Some('>') => {
+        self.pos += 1
+        return
+      }
+      Some('"') | Some('\'') => {
+        let _ = self.parse_quoted_literal()
+      }
+      Some(_) => self.pos += 1
+      None => break
+    }
+  }
+  raise UnexpectedEof("unterminated markup declaration in DOCTYPE")
+}
+
+///|
+fn Parser::parse_entity_decl(self : Parser) -> Unit raise XmlError {
+  // Assumes starts_with("<!ENTITY")
+  self.pos += 8
+  match self.peek() {
+    Some(c) if is_xml_whitespace(c) => self.skip_whitespace()
+    _ => raise InvalidDoctype("expected whitespace after '<!ENTITY'")
+  }
+  // Parameter entity declaration: <!ENTITY % name ...>
+  if self.peek() == Some('%') {
+    self.pos += 1
+    self.skip_whitespace()
+    let _ = self.parse_name()
+    self.skip_markup_decl_rest()
+    return
+  }
+  let name = self.parse_name()
+  match self.peek() {
+    Some(c) if is_xml_whitespace(c) => self.skip_whitespace()
+    _ => raise InvalidDoctype("expected whitespace after entity name '\{name}'")
+  }
+  if self.peek() == Some('"') || self.peek() == Some('\'') {
+    let raw_val = self.parse_quoted_literal()
+    self.skip_whitespace()
+    match self.advance() {
+      Some('>') => ()
+      _ => raise InvalidDoctype("expected '>' closing <!ENTITY \{name}>")
+    }
+    // XML 1.0: first declaration wins
+    if !self.entities.contains(name) {
+      self.entities.set(name, raw_val)
+    }
+  } else if self.starts_with("SYSTEM") || self.starts_with("PUBLIC") {
+    // External entity syntax accepted in DTD, but external resource fetching is disabled.
+    self.skip_markup_decl_rest()
+  } else {
+    raise InvalidDoctype("invalid <!ENTITY \{name}> declaration")
+  }
+}
+
+///|
+fn Parser::parse_doctype(self : Parser) -> Unit raise XmlError {
+  // Assumes starts_with("<!DOCTYPE")
+  self.pos += 9
+  match self.peek() {
+    Some(c) if is_xml_whitespace(c) => self.skip_whitespace()
+    _ => raise InvalidDoctype("expected whitespace after '<!DOCTYPE'")
+  }
+  let _ = self.parse_name()
+  self.skip_whitespace()
+  // Optional ExternalID (SYSTEM / PUBLIC)
+  if self.starts_with("SYSTEM") {
+    self.pos += 6
+    self.skip_whitespace()
+    let _ = self.parse_quoted_literal()
+    self.skip_whitespace()
+  } else if self.starts_with("PUBLIC") {
+    self.pos += 6
+    self.skip_whitespace()
+    let _ = self.parse_quoted_literal()
+    self.skip_whitespace()
+    let _ = self.parse_quoted_literal()
+    self.skip_whitespace()
+  }
+  // Optional internal subset: [ ... ]
+  if self.peek() == Some('[') {
+    self.pos += 1
+    while !self.is_eof() {
+      self.skip_whitespace()
+      if self.peek() == Some(']') {
+        self.pos += 1
+        break
+      } else if self.starts_with("<!--") {
+        self.parse_comment()
+      } else if self.starts_with("<?") {
+        self.parse_processing_instruction()
+      } else if self.starts_with("<!ENTITY") {
+        self.parse_entity_decl()
+      } else if self.starts_with("<!ELEMENT") ||
+        self.starts_with("<!ATTLIST") ||
+        self.starts_with("<!NOTATION") {
+        self.pos += 2
+        self.skip_markup_decl_rest()
+      } else if self.peek() == Some('%') {
+        // Parameter entity reference %name;
+        self.pos += 1
+        let _ = self.parse_name()
+        match self.advance() {
+          Some(';') => ()
+          _ => raise InvalidDoctype("unterminated parameter entity reference")
+        }
+      } else {
+        raise InvalidDoctype(
+          "unexpected token in DOCTYPE internal subset at \{self.pos}",
+        )
+      }
+    }
+    self.skip_whitespace()
+  }
+  match self.advance() {
+    Some('>') => ()
+    Some(c) => raise InvalidDoctype("expected '>' to close DOCTYPE, got '\{c}'")
+    None => raise UnexpectedEof("unterminated DOCTYPE declaration")
+  }
+}
+
+///|
 fn Parser::parse_cdata(self : Parser) -> String raise XmlError {
   // Assumes starts_with("<![CDATA[")
   self.pos += 9
@@ -255,7 +492,15 @@ fn Parser::parse_cdata(self : Parser) -> String raise XmlError {
         }
         buf.write_char('\n')
       }
-      Some(c) => buf.write_char(c)
+      Some(c) => {
+        if !is_valid_xml_char(c.to_int()) {
+          raise UnexpectedChar(
+            self.pos - 1,
+            "illegal XML 1.0 character U+\{c.to_int()} in CDATA",
+          )
+        }
+        buf.write_char(c)
+      }
       None => break
     }
   }
@@ -263,7 +508,41 @@ fn Parser::parse_cdata(self : Parser) -> String raise XmlError {
 }
 
 ///|
-fn Parser::parse_reference(self : Parser) -> Char raise XmlError {
+fn Parser::expand_entity_value(
+  self : Parser,
+  raw : String,
+  stack : Array[String],
+) -> String raise XmlError {
+  if stack.length() > MAX_ENTITY_DEPTH {
+    raise InvalidEntity("entity expansion nesting too deep")
+  }
+  let sub = Parser::{
+    chars: raw.to_array(),
+    pos: 0,
+    entities: self.entities,
+    entity_expanded: self.entity_expanded,
+  }
+  let buf = StringBuilder()
+  while !sub.is_eof() {
+    if sub.peek() == Some('&') {
+      let expanded = sub.parse_reference_with_stack(stack)
+      buf.write_string(expanded)
+    } else {
+      match sub.advance() {
+        Some(c) => buf.write_char(c)
+        None => break
+      }
+    }
+  }
+  self.entity_expanded = sub.entity_expanded
+  buf.to_string()
+}
+
+///|
+fn Parser::parse_reference_with_stack(
+  self : Parser,
+  stack : Array[String],
+) -> String raise XmlError {
   // Assumes current char is '&'
   self.pos += 1
   if self.is_eof() {
@@ -285,7 +564,9 @@ fn Parser::parse_reference(self : Parser) -> Char raise XmlError {
             if !is_valid_xml_char(cp) {
               raise InvalidCharRef("invalid XML Unicode code point: \{cp}")
             }
-            return Int32::unsafe_to_char(cp)
+            let b = StringBuilder()
+            b.write_char(Int32::unsafe_to_char(cp))
+            return b.to_string()
           }
           Some(c) => {
             let v = if c >= '0' && c <= '9' {
@@ -322,7 +603,9 @@ fn Parser::parse_reference(self : Parser) -> Char raise XmlError {
             if !is_valid_xml_char(cp) {
               raise InvalidCharRef("invalid XML Unicode code point: \{cp}")
             }
-            return Int32::unsafe_to_char(cp)
+            let b = StringBuilder()
+            b.write_char(Int32::unsafe_to_char(cp))
+            return b.to_string()
           }
           Some(c) if c >= '0' && c <= '9' => {
             let v = c.to_int() - '0'.to_int()
@@ -349,12 +632,32 @@ fn Parser::parse_reference(self : Parser) -> Char raise XmlError {
           self.pos += 1
           let name = buf.to_string()
           match name {
-            "lt" => return '<'
-            "gt" => return '>'
-            "amp" => return '&'
-            "quot" => return '"'
-            "apos" => return '\''
-            _ => raise InvalidEntity("unknown entity '&\{name};'")
+            "lt" => return "<"
+            "gt" => return ">"
+            "amp" => return "&"
+            "quot" => return "\""
+            "apos" => return "'"
+            _ =>
+              match self.entities.get(name) {
+                Some(raw_val) => {
+                  for prev in stack {
+                    if prev == name {
+                      raise InvalidEntity(
+                        "recursive entity reference '&\{name};'",
+                      )
+                    }
+                  }
+                  stack.push(name)
+                  let expanded = self.expand_entity_value(raw_val, stack)
+                  let _ = stack.pop()
+                  self.entity_expanded += expanded.length()
+                  if self.entity_expanded > MAX_ENTITY_EXPANSION_CHARS {
+                    raise InvalidEntity("entity expansion exceeds safety limit")
+                  }
+                  return expanded
+                }
+                None => raise InvalidEntity("unknown entity '&\{name};'")
+              }
           }
         }
         Some(c) if is_name_char(c) => {
@@ -371,8 +674,20 @@ fn Parser::parse_reference(self : Parser) -> Char raise XmlError {
 }
 
 ///|
-fn Parser::skip_attribute(self : Parser) -> Unit raise XmlError {
-  let _ = self.parse_name()
+fn Parser::parse_reference(self : Parser) -> String raise XmlError {
+  self.parse_reference_with_stack([])
+}
+
+///|
+fn Parser::skip_attribute(
+  self : Parser,
+  seen : Map[String, Bool],
+) -> Unit raise XmlError {
+  let attr_name = self.parse_name()
+  if seen.contains(attr_name) {
+    raise DuplicateAttribute("duplicate attribute '\{attr_name}'")
+  }
+  seen.set(attr_name, true)
   self.skip_whitespace()
   match self.advance() {
     Some('=') => ()
@@ -405,7 +720,15 @@ fn Parser::skip_attribute(self : Parser) -> Unit raise XmlError {
       Some('&') => {
         let _ = self.parse_reference()
       }
-      Some(_) => self.pos += 1
+      Some(c) => {
+        if !is_valid_xml_char(c.to_int()) {
+          raise UnexpectedChar(
+            self.pos,
+            "illegal XML 1.0 character U+\{c.to_int()} in attribute value",
+          )
+        }
+        self.pos += 1
+      }
       None => break
     }
   }
@@ -426,7 +749,8 @@ fn Parser::parse_element(
     None => raise UnexpectedEof("expected '<'")
   }
   let tag_name = self.parse_name()
-  // Parse optional attributes until '>' or '/>'
+  // Parse optional attributes until '>' or '/>', enforcing Unique Att Spec
+  let seen_attrs : Map[String, Bool] = Map([])
   let mut self_closing = false
   while !self.is_eof() {
     let had_ws = match self.peek() {
@@ -444,7 +768,7 @@ fn Parser::parse_element(
       self.pos += 1
       break
     } else if had_ws {
-      self.skip_attribute()
+      self.skip_attribute(seen_attrs)
     } else {
       match self.peek() {
         Some(c) =>
@@ -496,10 +820,8 @@ fn Parser::parse_element(
       text_buf.write_string(cdata)
       has_text = true
     } else if self.starts_with("<?") {
-      raise UnexpectedChar(
-        self.pos,
-        "processing instructions are not allowed inside elements",
-      )
+      // XML 1.0 allows processing instructions inside element content
+      self.parse_processing_instruction()
     } else if self.peek() == Some('<') {
       if has_text {
         children.push(Text(text_buf.to_string()))
@@ -509,8 +831,8 @@ fn Parser::parse_element(
       let child = self.parse_element(depth + 1)
       children.push(Element(child))
     } else if self.peek() == Some('&') {
-      let ch = self.parse_reference()
-      text_buf.write_char(ch)
+      let resolved = self.parse_reference()
+      text_buf.write_string(resolved)
       has_text = true
     } else if self.starts_with("]]>") {
       raise UnexpectedChar(self.pos, "']]>' is not allowed in character data")
@@ -546,6 +868,8 @@ fn Parser::skip_misc(self : Parser) -> Unit raise XmlError {
     self.skip_whitespace()
     if self.starts_with("<!--") {
       self.parse_comment()
+    } else if self.starts_with("<?") {
+      self.parse_processing_instruction()
     } else {
       break
     }
@@ -553,29 +877,41 @@ fn Parser::skip_misc(self : Parser) -> Unit raise XmlError {
 }
 
 ///|
-/// Parse a complete XML document and return its root element.
+fn Parser::is_xml_decl_start(self : Parser) -> Bool {
+  if !self.starts_with("<?xml") {
+    return false
+  }
+  match self.peek_at(5) {
+    Some(c) => is_xml_whitespace(c) || c == '?'
+    None => true
+  }
+}
+
+///|
+/// Parse a complete XML 1.0 document and return its root element.
 pub fn parse_document(input : String) -> XmlElement raise XmlError {
   let p = Parser::new(input)
   // Optional UTF-8 BOM
   if p.peek() == Some('\u{FEFF}') {
     p.pos += 1
   }
-  // Optional XML declaration (allowed before leading whitespace, or after whitespace if lenient?
-  // XML 1.0 requires <?xml at start; we allow it right after BOM or leading whitespace only before root.)
-  p.skip_whitespace()
-  if p.starts_with("<?xml") {
+  // Optional XML declaration at document start
+  if p.is_xml_decl_start() {
     p.parse_xml_declaration()
   }
   p.skip_misc()
+  // Optional DOCTYPE declaration in prolog
+  if p.starts_with("<!DOCTYPE") {
+    p.parse_doctype()
+    p.skip_misc()
+  }
   if p.is_eof() {
     raise EmptyDocument
   }
-  if p.starts_with("<?") {
-    raise InvalidDeclaration("unexpected processing instruction before root")
-  }
   if p.peek() != Some('<') ||
     p.peek_at(1) == Some('/') ||
-    p.peek_at(1) == Some('!') {
+    p.peek_at(1) == Some('!') ||
+    p.peek_at(1) == Some('?') {
     raise UnexpectedChar(p.pos, "expected root element")
   }
   let root = p.parse_element(0)

@@ -28,6 +28,9 @@ pub suberror XmlError {
   InvalidCharRef(String)
   InvalidDeclaration(String)
   InvalidComment(String)
+  InvalidProcessingInstruction(String)
+  InvalidDoctype(String)
+  DuplicateAttribute(String)
   TrailingContent(String)
   NestingTooDeep(Int32)
 }

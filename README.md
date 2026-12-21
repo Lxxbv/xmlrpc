@@ -95,7 +95,7 @@ let xml_str = @xmlrpc.encode_response(err)
 | 包路径 | 职责 |
 |---|---|
 | `Lxxbv/xmlrpc` | 值模型（`Value`、`DateTime`）、报文模型（`MethodCall`、`MethodResponse`、`Fault`）、严格字面量校验与 XML-RPC 编解码 |
-| `Lxxbv/xmlrpc/xml` | 独立 XML 1.0 子集解析器（声明、注释、自闭合标签、5 个预定义实体、十/十六进制字符引用）与文本转义 |
+| `Lxxbv/xmlrpc/xml` | 独立 XML 1.0 解析器与序列化器（完整支持 XML 声明、处理指令 PI、注释、CDATA、DOCTYPE 与内部实体、自闭合标签、预定义实体与十/十六进制字符引用、属性唯一性校验） |
 | `Lxxbv/xmlrpc/rpc` | 最小服务端路由分发（`Dispatcher`）与可插拔传输客户端封装（`Client`） |
 | `Lxxbv/xmlrpc/http` | 符合 XML-RPC 规范的最小 HTTP/1.1 报文封装（`POST`、`Content-Type: text/xml`、精确 UTF-8 `Content-Length` 编解码与校验） |
 

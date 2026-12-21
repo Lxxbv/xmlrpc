@@ -31,7 +31,7 @@
 
 ### 核心编解码错误（`XmlRpcError`）
 
-- `XmlParseError`：底层 XML 1.0 语法错误（标签错配、未闭合、非法实体/字符引用、DOCTYPE/XXE、超限嵌套等）
+- `XmlParseError`：底层 XML 1.0 语法或安全错误（标签错配、未闭合、重复属性、保留 `xml` PI 目标、非法实体/字符引用、外部 XXE/循环实体、超限嵌套等）
 - `InvalidMethodName`：`<methodName>` 为空或包含 `[A-Za-z0-9_.:/]` 之外的字符
 - `InvalidInt` / `InvalidDouble` / `InvalidBool` / `InvalidDateTime` / `InvalidBase64`：对应标量字面量不合法
 - `InvalidStructure` / `InvalidFault` / `UnsupportedType` / `DuplicateMember`：报文结构违规或非标准扩展（如 `<nil/>`）

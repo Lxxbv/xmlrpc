@@ -227,6 +227,31 @@ fn Parser::parse_processing_instruction(self : Parser) -> Unit raise XmlError {
 }
 
 ///|
+fn is_valid_enc_name(s : String) -> Bool {
+  let chars = s.to_array()
+  if chars.length() == 0 {
+    return false
+  }
+  let c0 = chars[0]
+  if !((c0 >= 'A' && c0 <= 'Z') || (c0 >= 'a' && c0 <= 'z')) {
+    return false
+  }
+  for i = 1; i < chars.length(); i = i + 1 {
+    let c = chars[i]
+    let ok = (c >= 'A' && c <= 'Z') ||
+      (c >= 'a' && c <= 'z') ||
+      (c >= '0' && c <= '9') ||
+      c == '.' ||
+      c == '_' ||
+      c == '-'
+    if !ok {
+      return false
+    }
+  }
+  true
+}
+
+///|
 fn Parser::parse_xml_declaration(self : Parser) -> Unit raise XmlError {
   // Assumes starts_with("<?xml") followed by whitespace or '?'
   self.pos += 5
@@ -289,8 +314,10 @@ fn Parser::parse_xml_declaration(self : Parser) -> Unit raise XmlError {
           "'encoding' must appear after 'version' and before 'standalone'",
         )
       }
-      if val.length() == 0 {
-        raise InvalidDeclaration("empty 'encoding' in XML declaration")
+      if !is_valid_enc_name(val) {
+        raise InvalidDeclaration(
+          "invalid XML 1.0 encoding name '\{val}' in XML declaration",
+        )
       }
       has_encoding = true
     } else if attr_name == "standalone" {
@@ -529,6 +556,12 @@ fn Parser::expand_entity_value(
       buf.write_string(expanded)
     } else {
       match sub.advance() {
+        Some('\r') => {
+          if sub.peek() == Some('\n') {
+            sub.pos += 1
+          }
+          buf.write_char('\n')
+        }
         Some(c) => buf.write_char(c)
         None => break
       }

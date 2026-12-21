@@ -187,3 +187,28 @@ test "reject XML nesting deeper than limit without panicking" {
   }
   assert_true(parse_fails(buf.to_string()))
 }
+
+///|
+test "XML 1.0 EncName, XMLDecl placement/order, CDATA preservation, and closing tag whitespace" {
+  // Valid EncName values and closing tag trailing whitespace
+  let ok1 = @xml.parse_document(
+    "<?xml version=\"1.0\" encoding=\"ISO-8859-1\" standalone=\"yes\"?><root>ok</root   >",
+  )
+  assert_eq(ok1.text_only(), Some("ok"))
+
+  // CDATA preserves markup and entity-like text literally
+  let cdata = @xml.parse_document("<root><![CDATA[<tag> &amp; &#65;]]></root>")
+  assert_eq(cdata.text_only(), Some("<tag> &amp; &#65;"))
+
+  // Reject invalid EncName per XML 1.0 Production [81]
+  assert_true(parse_fails("<?xml version=\"1.0\" encoding=\"123\"?><root/>"))
+  assert_true(parse_fails("<?xml version=\"1.0\" encoding=\"UTF 8\"?><root/>"))
+  // Reject whitespace before XMLDecl per XML 1.0 Production [22]
+  assert_true(parse_fails(" <?xml version=\"1.0\"?><root/>"))
+  // Reject standalone before encoding per XML 1.0 Production [23]
+  assert_true(
+    parse_fails(
+      "<?xml version=\"1.0\" standalone=\"yes\" encoding=\"UTF-8\"?><root/>",
+    ),
+  )
+}

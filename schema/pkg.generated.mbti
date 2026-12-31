@@ -1,0 +1,173 @@
+// Generated file, DON'T EDIT IT
+package "Lxxbv/xmlrpc/schema"
+
+import {
+  "Lxxbv/xmlrpc",
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn diff_schemas(ServiceSchema, ServiceSchema) -> SchemaDiff
+
+pub fn generate_idl_summary(ServiceSchema) -> String
+
+pub fn generate_markdown_doc(ServiceSchema) -> String
+
+pub fn validate_call(@xmlrpc.MethodCall, ServiceSchema) -> ValidationReport
+
+pub fn validate_response(@xmlrpc.MethodResponse, MethodSignature) -> ValidationReport
+
+pub fn validate_value(@xmlrpc.Value, TypeSpec) -> ValidationReport
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub struct ArrayConstraint {
+  min_items : Int32?
+  max_items : Int32?
+}
+pub fn ArrayConstraint::any() -> Self
+
+#derive(Eq, @debug.Debug)
+pub struct BytesConstraint {
+  min_bytes : Int32?
+  max_bytes : Int32?
+}
+pub fn BytesConstraint::any() -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ChangeSeverity {
+  Breaking
+  NonBreaking
+}
+
+#derive(Eq, @debug.Debug)
+pub struct DoubleConstraint {
+  min : Double?
+  max : Double?
+}
+pub fn DoubleConstraint::any() -> Self
+pub fn DoubleConstraint::range(Double, Double) -> Self
+
+#derive(Eq, @debug.Debug)
+pub struct FieldSpec {
+  name : String
+  field_type : TypeSpec
+  required : Bool
+  description : String
+}
+pub fn FieldSpec::optional(String, TypeSpec, description? : String) -> Self
+pub fn FieldSpec::required(String, TypeSpec, description? : String) -> Self
+
+#derive(Eq, @debug.Debug)
+pub struct IntConstraint {
+  min : Int32?
+  max : Int32?
+}
+pub fn IntConstraint::any() -> Self
+pub fn IntConstraint::range(Int32, Int32) -> Self
+
+#derive(Eq, @debug.Debug)
+pub struct MethodSignature {
+  name : String
+  params : Array[ParamSpec]
+  returns : TypeSpec
+  description : String
+  fault_codes : Array[(Int32, String)]
+}
+pub fn MethodSignature::new(String, Array[ParamSpec], TypeSpec, description? : String, fault_codes? : Array[(Int32, String)]) -> Self
+
+#derive(Eq, @debug.Debug)
+pub struct ParamSpec {
+  name : String
+  param_type : TypeSpec
+  description : String
+}
+pub fn ParamSpec::new(String, TypeSpec, description? : String) -> Self
+
+#derive(Eq, @debug.Debug)
+pub struct SchemaChange {
+  severity : ChangeSeverity
+  location : String
+  description : String
+}
+
+#derive(Eq, @debug.Debug)
+pub struct SchemaDiff {
+  changes : Array[SchemaChange]
+}
+pub fn SchemaDiff::breaking_count(Self) -> Int32
+pub fn SchemaDiff::format_report(Self) -> String
+pub fn SchemaDiff::is_backward_compatible(Self) -> Bool
+
+#derive(Eq, @debug.Debug)
+pub struct ServiceSchema {
+  service_name : String
+  version : String
+  description : String
+  methods : Array[MethodSignature]
+}
+pub fn ServiceSchema::add_method(Self, MethodSignature) -> Unit raise @xmlrpc.XmlRpcError
+pub fn ServiceSchema::find_method(Self, String) -> MethodSignature?
+pub fn ServiceSchema::new(String, String, description? : String) -> Self
+
+#derive(Eq, @debug.Debug)
+pub struct StringConstraint {
+  min_len : Int32?
+  max_len : Int32?
+  non_empty : Bool
+  allowed_values : Array[String]?
+}
+pub fn StringConstraint::any() -> Self
+pub fn StringConstraint::enum_of(Array[String]) -> Self
+pub fn StringConstraint::non_empty_str() -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum TypeSpec {
+  TAny
+  TInt(IntConstraint)
+  TBool
+  TString(StringConstraint)
+  TDouble(DoubleConstraint)
+  TDateTime
+  TBase64(BytesConstraint)
+  TArray(TypeSpec, ArrayConstraint)
+  TTuple(Array[TypeSpec])
+  TStruct(Array[FieldSpec], Bool)
+  TOneOf(Array[TypeSpec])
+}
+pub fn TypeSpec::array_of(Self, min_items? : Int32?, max_items? : Int32?) -> Self
+pub fn TypeSpec::base64() -> Self
+pub fn TypeSpec::bool() -> Self
+pub fn TypeSpec::datetime() -> Self
+pub fn TypeSpec::describe(Self) -> String
+pub fn TypeSpec::double() -> Self
+pub fn TypeSpec::double_range(Double, Double) -> Self
+pub fn TypeSpec::int() -> Self
+pub fn TypeSpec::int_range(Int32, Int32) -> Self
+pub fn TypeSpec::non_empty_string() -> Self
+pub fn TypeSpec::sample_value(Self) -> @xmlrpc.Value
+pub fn TypeSpec::string() -> Self
+pub fn TypeSpec::string_enum(Array[String]) -> Self
+pub fn TypeSpec::struct_of(Array[FieldSpec], allow_additional? : Bool) -> Self
+
+#derive(Eq, @debug.Debug)
+pub struct ValidationIssue {
+  path : String
+  expected : String
+  actual : String
+  message : String
+}
+pub fn ValidationIssue::new(String, String, String, String) -> Self
+
+#derive(Eq, @debug.Debug)
+pub struct ValidationReport {
+  issues : Array[ValidationIssue]
+}
+pub fn ValidationReport::format_summary(Self) -> String
+pub fn ValidationReport::is_valid(Self) -> Bool
+
+// Type aliases
+
+// Traits

@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "Lxxbv/xmlrpc/http"
 
 import {
@@ -7,15 +7,27 @@ import {
 }
 
 // Values
+pub fn decode_basic_auth(String) -> (String, String) raise HttpError
+
+pub fn decode_chunked_body(Bytes) -> (Bytes, HttpHeaders) raise HttpError
+
 pub fn decode_http_request(Bytes) -> HttpRequest raise HttpError
 
 pub fn decode_http_response(Bytes) -> HttpResponse raise HttpError
+
+pub fn encode_basic_auth(String, String) -> String
+
+pub fn encode_chunked_body(Bytes, chunk_size? : Int32) -> Bytes
 
 pub fn encode_http_request(HttpRequest) -> Bytes
 
 pub fn encode_http_response(HttpResponse) -> Bytes
 
 pub fn handle_http_request(@rpc.Dispatcher, Bytes) -> Bytes
+
+pub fn percent_decode(String) -> String raise HttpError
+
+pub fn percent_encode(String) -> String
 
 // Errors
 #derive(Eq, @debug.Debug)
@@ -31,6 +43,34 @@ pub suberror HttpError {
 }
 
 // Types and methods
+#derive(Eq, @debug.Debug)
+pub struct EndpointUrl {
+  scheme : String
+  username : String?
+  password : String?
+  host : String
+  port : Int32
+  path : String
+  query : Array[(String, String)]
+}
+pub fn EndpointUrl::host_header(Self) -> String
+pub fn EndpointUrl::parse(String) -> Self raise HttpError
+pub fn EndpointUrl::request_target(Self) -> String
+pub fn EndpointUrl::to_url_string(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub struct HttpHeaders {
+  entries : Array[(String, String)]
+}
+pub fn HttpHeaders::append(Self, String, String) -> Unit
+pub fn HttpHeaders::contains(Self, String) -> Bool
+pub fn HttpHeaders::get(Self, String) -> String?
+pub fn HttpHeaders::get_all(Self, String) -> Array[String]
+pub fn HttpHeaders::len(Self) -> Int32
+pub fn HttpHeaders::new() -> Self
+pub fn HttpHeaders::remove(Self, String) -> Bool
+pub fn HttpHeaders::set(Self, String, String) -> Unit
+
 #derive(Eq, @debug.Debug)
 pub struct HttpRequest {
   path : String
@@ -48,6 +88,36 @@ pub struct HttpResponse {
   body : String
 }
 pub fn HttpResponse::ok(String, server? : String) -> Self
+
+pub struct HttpRouter {
+  endpoints : Map[String, @rpc.Dispatcher]
+  config : RouterConfig
+  stats : RouterStats
+}
+pub fn HttpRouter::handle(Self, Bytes) -> Bytes
+pub fn HttpRouter::mount(Self, String, @rpc.Dispatcher) -> Unit
+pub fn HttpRouter::new(config? : RouterConfig) -> Self
+pub fn HttpRouter::stats(Self) -> RouterStats
+
+#derive(Eq, @debug.Debug)
+pub(all) struct RouterConfig {
+  max_body_bytes : Int32
+  server_name : String
+  require_basic_auth : (String, String)?
+}
+pub fn RouterConfig::default() -> Self
+
+#derive(Eq, @debug.Debug)
+pub struct RouterStats {
+  mut total_requests : Int32
+  mut status_200 : Int32
+  mut status_400 : Int32
+  mut status_401 : Int32
+  mut status_404 : Int32
+  mut status_405 : Int32
+  mut status_413 : Int32
+}
+pub fn RouterStats::new() -> Self
 
 // Type aliases
 

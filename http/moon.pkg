@@ -1,8 +1,5 @@
 import {
+  "Lxxbv/xmlrpc",
   "Lxxbv/xmlrpc/rpc",
   "moonbitlang/core/encoding/utf8",
 }
-
-import {
-  "Lxxbv/xmlrpc",
-} for "test"

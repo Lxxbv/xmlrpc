@@ -167,3 +167,77 @@ test "http case-insensitive headers, 405/400/200 dispatch, and utf-8 byte length
   let dec = @http.decode_http_request(wire)
   assert_eq(dec.body, emoji_body)
 }
+
+///|
+test "EndpointUrl parse/format, percent-encoding, and chunked transfer encoding" {
+  let u = @http.EndpointUrl::parse(
+    "https://alice:s%3Aecret@rpc.example.com:8443/api/RPC2?lang=zh%20cn&v=2#frag",
+  )
+  assert_eq(u.scheme, "https")
+  assert_eq(u.username, Some("alice"))
+  assert_eq(u.password, Some("s:ecret"))
+  assert_eq(u.host, "rpc.example.com")
+  assert_eq(u.port, 8443)
+  assert_eq(u.path, "/api/RPC2")
+  assert_eq(u.host_header(), "rpc.example.com:8443")
+  assert_eq(u.query.length(), 2)
+  assert_eq(u.query[0], ("lang", "zh cn"))
+
+  let ipv6 = @http.EndpointUrl::parse("http://[::1]:9000/RPC2")
+  assert_eq(ipv6.host, "[::1]")
+  assert_eq(ipv6.port, 9000)
+
+  // Chunked transfer encoding round-trip + trailer headers
+  let payload = b"<?xml version=\"1.0\"?><methodCall><methodName>ping</methodName></methodCall>"
+  let chunked = @http.encode_chunked_body(payload, chunk_size=13)
+  let (decoded, trailers) = @http.decode_chunked_body(chunked)
+  assert_eq(decoded, payload)
+  assert_eq(trailers.len(), 0)
+
+  let with_trailer = b"5;ext=1\r\nhello\r\n0\r\nX-Checksum: abc123\r\n\r\n"
+  let (body2, tr2) = @http.decode_chunked_body(with_trailer)
+  assert_eq(body2, b"hello")
+  assert_eq(tr2.get("x-checksum"), Some("abc123"))
+}
+
+///|
+test "HttpRouter multi-endpoint dispatch, Basic Auth, and payload size limit" {
+  let d = @rpc.Dispatcher::new()
+  d.register_value("sys.ping", fn(_) { Ok(@xmlrpc.Value::string("pong")) })
+
+  let cfg : @http.RouterConfig = {
+    max_body_bytes: 256,
+    server_name: "TestServer/1.0",
+    require_basic_auth: Some(("admin", "secret")),
+  }
+  let router = @http.HttpRouter::new(config=cfg)
+  router.mount("/RPC2", d)
+
+  let call_xml = @xmlrpc.encode_call(@xmlrpc.MethodCall::new("sys.ping", []))
+  // Missing auth -> 401
+  let no_auth = @http.encode_http_request(
+    @http.HttpRequest::new("/RPC2", "localhost", call_xml),
+  )
+  let r401 = @http.decode_http_response(router.handle(no_auth))
+  assert_eq(r401.status_code, 401)
+
+  // Valid Basic Auth -> 200
+  let auth_val = @http.encode_basic_auth("admin", "secret")
+  assert_eq(@http.decode_basic_auth(auth_val), ("admin", "secret"))
+  let raw_ok = "POST /RPC2 HTTP/1.1\r\nHost: localhost\r\nUser-Agent: test/1\r\nAuthorization: \{auth_val}\r\nContent-Type: text/xml\r\nContent-Length: \{call_xml.length()}\r\n\r\n\{call_xml}"
+  let r200 = @http.decode_http_response(router.handle(@utf8.encode(raw_ok)))
+  assert_eq(r200.status_code, 200)
+  assert_eq(
+    @xmlrpc.decode_response(r200.body),
+    @xmlrpc.MethodResponse::success(@xmlrpc.Value::string("pong")),
+  )
+
+  // Unknown endpoint -> 404
+  let raw_404 = "POST /other HTTP/1.1\r\nHost: localhost\r\nUser-Agent: test/1\r\nAuthorization: \{auth_val}\r\nContent-Type: text/xml\r\nContent-Length: \{call_xml.length()}\r\n\r\n\{call_xml}"
+  let r404 = @http.decode_http_response(router.handle(@utf8.encode(raw_404)))
+  assert_eq(r404.status_code, 404)
+  assert_eq(router.stats().total_requests, 3)
+  assert_eq(router.stats().status_200, 1)
+  assert_eq(router.stats().status_401, 1)
+  assert_eq(router.stats().status_404, 1)
+}

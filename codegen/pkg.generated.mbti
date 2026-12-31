@@ -1,0 +1,31 @@
+// Generated file, DON'T EDIT IT
+package "Lxxbv/xmlrpc/codegen"
+
+import {
+  "Lxxbv/xmlrpc",
+  "Lxxbv/xmlrpc/http",
+  "Lxxbv/xmlrpc/schema",
+}
+
+// Values
+pub fn generate_curl_command(@xmlrpc.MethodCall, endpoint_url? : String, user_agent? : String) -> String raise @xmlrpc.XmlRpcError
+
+pub fn generate_http_wire_call(@xmlrpc.MethodCall, @http.EndpointUrl, user_agent? : String) -> Bytes raise @xmlrpc.XmlRpcError
+
+pub fn generate_moonbit_client(@schema.ServiceSchema) -> String
+
+pub fn generate_moonbit_server_stub(@schema.ServiceSchema) -> String
+
+pub fn generate_python_client_script(@schema.ServiceSchema, endpoint_url? : String) -> String
+
+pub fn generate_python_mock_server(@schema.ServiceSchema, host? : String, port? : Int32) -> String
+
+pub fn generate_schema_curl_cheatsheet(@schema.ServiceSchema, endpoint_url? : String) -> String
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

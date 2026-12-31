@@ -94,10 +94,16 @@ let xml_str = @xmlrpc.encode_response(err)
 
 | 包路径 | 职责 |
 |---|---|
-| `Lxxbv/xmlrpc` | 值模型（`Value`、`DateTime`）、报文模型（`MethodCall`、`MethodResponse`、`Fault`）、严格字面量校验与 XML-RPC 编解码 |
-| `Lxxbv/xmlrpc/xml` | 独立 XML 1.0 解析器与序列化器（完整支持 XML 声明、处理指令 PI、注释、CDATA、DOCTYPE 与内部实体、自闭合标签、预定义实体与十/十六进制字符引用、属性唯一性校验） |
-| `Lxxbv/xmlrpc/rpc` | 最小服务端路由分发（`Dispatcher`）与可插拔传输客户端封装（`Client`） |
-| `Lxxbv/xmlrpc/http` | 符合 XML-RPC 规范的最小 HTTP/1.1 报文封装（`POST`、`Content-Type: text/xml`、精确 UTF-8 `Content-Length` 编解码与校验） |
+| `Lxxbv/xmlrpc` | 值模型（`Value`、`DateTime` 及日历算术）、报文模型（`MethodCall`、`MethodResponse`、`Fault`）、严格字面量校验与紧凑/缩进编解码 |
+| `Lxxbv/xmlrpc/xml` | 完整 XML 1.0 解析器与序列化器（声明、处理指令 PI、注释、CDATA、DOCTYPE 与内部实体、Token 词法扫描、W3C C14N 规范化、DOM 路径查询） |
+| `Lxxbv/xmlrpc/rpc` | 服务端路由分发（`Dispatcher`）、洋葱中间件管线、指标/追踪、录制回放（`Cassette`/`ReplaySession`）、强类型参数/结构体提取与流式构造器 |
+| `Lxxbv/xmlrpc/http` | 符合 XML-RPC 1999 规范的 HTTP/1.1 帧封装、RFC 3986 `EndpointUrl`、RFC 9112 Chunked 传输编码、Basic Auth 与多端点 `HttpRouter` |
+| `Lxxbv/xmlrpc/schema` | Service IDL 文本解析器、运行时路径级类型校验器、Markdown/IDL 文档生成与破坏性变更兼容性分析（`diff_schemas`） |
+| `Lxxbv/xmlrpc/json_bridge` | 独立 RFC 8259 JSON 解析/序列化、Tagged 无损 / Natural 双向转换与 `JsonGateway` 协议转换网关 |
+| `Lxxbv/xmlrpc/inspect` | 深度语义差分引擎、XML-RPC 报文合规审计画像与顺序无关 FNV-1a 64-bit 语义指纹 |
+| `Lxxbv/xmlrpc/batch` | 客户端指数退避重试（`RetryingClient`）、LRU+TTL 响应缓存（`ResponseCache`/`CachedClient`）与顺序批处理编排器 |
+| `Lxxbv/xmlrpc/codegen` | 从 `ServiceSchema` 一键生成 MoonBit 强类型客户端/服务端桩代码、Python 3 联调脚本与 `curl` 调试命令 |
+| `Lxxbv/xmlrpc/conformance` | 内置 50 向量 XML-RPC 1999 / XML 1.0 / HTTP 规范合规自检引擎 |
 
 ---
 
@@ -134,12 +140,12 @@ moon add Lxxbv/xmlrpc
 
 ### 构建与全后端测试
 
-需要 MoonBit 工具链 `moonc >= 1.0.0-rc1`：
+需要 MoonBit 工具链 `moonc >= 1.0.0-rc3`：
 
 ```bash
 moon version --all
 moon fmt --check
-moon check --deny-warn
+moon check --deny-warn --target all
 moon test --target all
 moon build
 ```
@@ -186,6 +192,12 @@ moon run examples/interop_vectors
 ```
 
 输出可直接粘贴至 Python `xmlrpc.client.loads` 校验的标准 `<methodCall>`、成功 `<methodResponse>` 与 `<fault>` 格式化报文。
+
+### 示例 4：全栈工具箱演示（IDL -> JSON 网关 -> 报文审计 -> 50 向量合规自检 -> 代码生成）
+
+```bash
+moon run examples/toolbox_showcase
+```
 
 更多报文语法与错误码详情见 [docs/wire-format.md](docs/wire-format.md)。
 

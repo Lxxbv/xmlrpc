@@ -38,3 +38,4 @@ jobs:
           moon run examples/codec_dispatch
           moon run examples/client_fault
           moon run examples/interop_vectors
+          moon run examples/toolbox_showcase

@@ -1,0 +1,11 @@
+import {
+  "Lxxbv/xmlrpc",
+  "Lxxbv/xmlrpc/rpc",
+  "Lxxbv/xmlrpc/schema",
+  "Lxxbv/xmlrpc/json_bridge",
+  "Lxxbv/xmlrpc/inspect",
+  "Lxxbv/xmlrpc/codegen",
+  "Lxxbv/xmlrpc/conformance",
+}
+
+pkgtype(kind: "executable")

@@ -1,0 +1,66 @@
+// Generated file, DON'T EDIT IT
+package "Lxxbv/xmlrpc/json_bridge"
+
+import {
+  "Lxxbv/xmlrpc",
+  "Lxxbv/xmlrpc/rpc",
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn call_to_json(@xmlrpc.MethodCall, mode? : BridgeMode) -> JsonValue
+
+pub fn json_text_to_xmlrpc_call(String) -> String raise BridgeError
+
+pub fn json_to_call(JsonValue) -> @xmlrpc.MethodCall raise BridgeError
+
+pub fn json_to_response(JsonValue) -> @xmlrpc.MethodResponse raise BridgeError
+
+pub fn json_to_value(JsonValue) -> @xmlrpc.Value raise BridgeError
+
+pub fn parse_json(String) -> JsonValue raise BridgeError
+
+pub fn response_to_json(@xmlrpc.MethodResponse, mode? : BridgeMode) -> JsonValue
+
+pub fn value_to_json(@xmlrpc.Value, mode? : BridgeMode) -> JsonValue
+
+pub fn xmlrpc_response_to_json_text(String, mode? : BridgeMode, pretty? : Bool) -> String raise BridgeError
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub(all) suberror BridgeError {
+  JsonSyntaxError(Int32, String)
+  ConversionError(String)
+  XmlRpcCodecError(@xmlrpc.XmlRpcError)
+}
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum BridgeMode {
+  TaggedLossless
+  Natural
+}
+
+pub struct JsonGateway {
+  dispatcher : @rpc.Dispatcher
+  mode : BridgeMode
+  pretty : Bool
+}
+pub fn JsonGateway::handle_json(Self, String) -> String
+pub fn JsonGateway::new(@rpc.Dispatcher, mode? : BridgeMode, pretty? : Bool) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum JsonValue {
+  JNull
+  JBool(Bool)
+  JNumber(Double, Bool)
+  JString(String)
+  JArray(Array[JsonValue])
+  JObject(Map[String, JsonValue])
+}
+pub fn JsonValue::to_json_string(Self) -> String
+pub fn JsonValue::to_pretty_json(Self, indent? : Int32) -> String
+
+// Type aliases
+
+// Traits

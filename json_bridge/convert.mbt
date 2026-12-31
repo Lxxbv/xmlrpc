@@ -110,7 +110,9 @@ pub fn json_to_value(j : JsonValue) -> @xmlrpc.Value raise BridgeError {
         }
       }
       let out : Map[String, @xmlrpc.Value] = Map([])
-      map.each(fn(k, v) { out.set(k, json_to_value(v)) })
+      for k, v in map {
+        out.set(k, json_to_value(v))
+      }
       @xmlrpc.Value::struct_(out)
     }
   }

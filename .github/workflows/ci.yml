@@ -24,8 +24,8 @@ jobs:
       - name: Check formatting
         run: moon fmt --check
 
-      - name: Type-check with warnings denied
-        run: moon check --deny-warn
+      - name: Type-check with warnings denied across all targets
+        run: moon check --deny-warn --target all
 
       - name: Run tests across all targets
         run: moon test --target all

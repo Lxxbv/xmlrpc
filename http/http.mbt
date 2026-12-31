@@ -300,7 +300,10 @@ pub fn decode_http_request(raw : Bytes) -> HttpRequest raise HttpError {
     Some(h) if h.length() > 0 => h
     _ => raise MissingHeader("Host")
   }
-  let user_agent = headers.get("user-agent").unwrap_or("")
+  let user_agent = match headers.get("user-agent") {
+    Some(ua) if ua.length() > 0 => ua
+    _ => raise MissingHeader("User-Agent")
+  }
   { path, host, user_agent, body, }
 }
 
@@ -373,7 +376,7 @@ pub fn decode_http_response(raw : Bytes) -> HttpResponse raise HttpError {
           }
         None => raise InvalidHeader("invalid Content-Length: '\{cl}'")
       }
-    None => ()
+    None => raise MissingHeader("Content-Length")
   }
   let body = decode_utf8_bytes(body_bytes)
   let server = headers.get("server").unwrap_or("")

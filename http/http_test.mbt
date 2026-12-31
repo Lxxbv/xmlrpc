@@ -9,6 +9,16 @@ fn decode_req_fails(raw : Bytes) -> Bool {
 }
 
 ///|
+fn decode_resp_fails(raw : Bytes) -> Bool {
+  try {
+    let _ = @http.decode_http_response(raw)
+    false
+  } catch {
+    _ => true
+  }
+}
+
+///|
 test "http request and response round-trip with utf-8 body" {
   let xml_body = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<methodCall><methodName>greet</methodName><params><param><value><string>你好世界</string></value></param></params></methodCall>"
   let req = @http.HttpRequest::new("/RPC2", "127.0.0.1:8000", xml_body)
@@ -79,17 +89,46 @@ test "http rejects missing Host and overflowing Content-Length, accepts charset 
   )
   // Accept text/xml with charset parameter
   let req = @http.decode_http_request(
-    b"POST /RPC2 HTTP/1.1\r\nHost: localhost\r\nContent-Type: text/xml; charset=utf-8\r\nContent-Length: 4\r\n\r\n<a/>",
+    b"POST /RPC2 HTTP/1.1\r\nHost: localhost\r\nUser-Agent: test-agent/1.0\r\nContent-Type: text/xml; charset=utf-8\r\nContent-Length: 4\r\n\r\n<a/>",
   )
   assert_eq(req.body, "<a/>")
 }
 
 ///|
+test "http enforces XML-RPC required User-Agent on request and Content-Length on response" {
+  // Request missing User-Agent must be rejected per XML-RPC spec
+  assert_true(
+    decode_req_fails(
+      b"POST /RPC2 HTTP/1.1\r\nHost: localhost\r\nContent-Type: text/xml\r\nContent-Length: 4\r\n\r\n<a/>",
+    ),
+  )
+  // Request with empty User-Agent must be rejected
+  assert_true(
+    decode_req_fails(
+      b"POST /RPC2 HTTP/1.1\r\nHost: localhost\r\nUser-Agent:   \r\nContent-Type: text/xml\r\nContent-Length: 4\r\n\r\n<a/>",
+    ),
+  )
+  // Response missing Content-Length must be rejected per XML-RPC spec
+  assert_true(
+    decode_resp_fails(
+      b"HTTP/1.1 200 OK\r\nContent-Type: text/xml\r\n\r\n<methodResponse/>",
+    ),
+  )
+  // Response with mismatched Content-Length must be rejected
+  assert_true(
+    decode_resp_fails(
+      b"HTTP/1.1 200 OK\r\nContent-Type: text/xml\r\nContent-Length: 99\r\n\r\n<a/>",
+    ),
+  )
+}
+
+///|
 test "http case-insensitive headers, 405/400/200 dispatch, and utf-8 byte length" {
   // Case-insensitive headers with charset
-  let mixed = b"POST /RPC2 HTTP/1.1\r\nHOST: Example.com\r\ncontent-type: TEXT/XML; Charset=UTF-8\r\nCONTENT-LENGTH: 4\r\n\r\n<a/>"
+  let mixed = b"POST /RPC2 HTTP/1.1\r\nHOST: Example.com\r\nuser-agent: Custom/1.0\r\ncontent-type: TEXT/XML; Charset=UTF-8\r\nCONTENT-LENGTH: 4\r\n\r\n<a/>"
   let parsed = @http.decode_http_request(mixed)
   assert_eq(parsed.host, "Example.com")
+  assert_eq(parsed.user_agent, "Custom/1.0")
   assert_eq(parsed.body, "<a/>")
 
   let server = @rpc.Dispatcher::new()

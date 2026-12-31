@@ -1,0 +1,92 @@
+// Generated file, DON'T EDIT IT
+package "Lxxbv/xmlrpc/conformance"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn all_vectors() -> Array[ConformanceVector]
+
+pub fn negative_vectors() -> Array[ConformanceVector]
+
+pub fn positive_vectors() -> Array[ConformanceVector]
+
+pub fn run_full_conformance() -> ConformanceReport
+
+pub fn run_suite(Array[ConformanceVector]) -> ConformanceReport
+
+pub fn run_vector(ConformanceVector) -> VectorResult
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub struct CategoryScore {
+  category : String
+  passed : Int32
+  total : Int32
+}
+
+#derive(Eq, @debug.Debug)
+pub struct ConformanceReport {
+  results : Array[VectorResult]
+  passed : Int32
+  failed : Int32
+  by_category : Array[CategoryScore]
+}
+pub fn ConformanceReport::format_summary(Self) -> String
+pub fn ConformanceReport::is_perfect(Self) -> Bool
+pub fn ConformanceReport::pass_rate_percent(Self) -> Double
+pub fn ConformanceReport::total(Self) -> Int32
+
+#derive(Eq, @debug.Debug)
+pub struct ConformanceVector {
+  id : String
+  category : VectorCategory
+  target : VectorTarget
+  expected : ExpectedOutcome
+  description : String
+  payload : String
+}
+pub fn ConformanceVector::new(String, VectorCategory, VectorTarget, ExpectedOutcome, String, String) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ExpectedOutcome {
+  ExpectAccept
+  ExpectReject
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum VectorCategory {
+  ScalarValue
+  AlternativeEncoding
+  CompositeStructure
+  MessageEnvelope
+  Xml10Compliance
+  ForbiddenLiteral
+  ForbiddenStructure
+  HttpFraming
+}
+pub fn VectorCategory::label(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub struct VectorResult {
+  id : String
+  category : VectorCategory
+  passed : Bool
+  detail : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum VectorTarget {
+  DecodeValue
+  DecodeCall
+  DecodeResponse
+  DecodeHttpRequest
+  DecodeHttpResponse
+}
+
+// Type aliases
+
+// Traits

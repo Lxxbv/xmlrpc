@@ -1,0 +1,5 @@
+import {
+  "Lxxbv/xmlrpc",
+  "Lxxbv/xmlrpc/rpc",
+  "moonbitlang/core/string",
+}

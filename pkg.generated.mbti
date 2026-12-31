@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "Lxxbv/xmlrpc"
 
 import {
@@ -66,9 +66,27 @@ pub struct DateTime {
   minute : Int32
   second : Int32
 }
+pub fn DateTime::add_days(Self, Int32) -> Self raise XmlRpcError
+pub fn DateTime::add_seconds(Self, Int64) -> Self raise XmlRpcError
+pub fn DateTime::clamp(Self, Self, Self) -> Self
+pub fn DateTime::date_string(Self) -> String
+pub fn DateTime::day_of_year(Self) -> Int32
+pub fn DateTime::days_in_current_month(Self) -> Int32
+pub fn DateTime::diff_seconds(Self, Self) -> Int64
+pub fn DateTime::end_of_day(Self) -> Self
+pub fn DateTime::from_unix_seconds(Int64) -> Self raise XmlRpcError
+pub fn DateTime::is_between(Self, Self, Self) -> Bool
+pub fn DateTime::is_leap_year(Self) -> Bool
+pub fn DateTime::is_same_date(Self, Self) -> Bool
 pub fn DateTime::new(Int32, Int32, Int32, Int32, Int32, Int32) -> Self raise XmlRpcError
 pub fn DateTime::parse(String) -> Self raise XmlRpcError
+pub fn DateTime::parse_extended(String) -> Self raise XmlRpcError
+pub fn DateTime::start_of_day(Self) -> Self
+pub fn DateTime::time_string(Self) -> String
+pub fn DateTime::to_extended_iso8601(Self) -> String
 pub fn DateTime::to_iso8601(Self) -> String
+pub fn DateTime::to_unix_seconds(Self) -> Int64
+pub fn DateTime::weekday(Self) -> Weekday
 pub impl Compare for DateTime
 
 #derive(Eq, @debug.Debug)
@@ -140,6 +158,20 @@ pub fn Value::is_struct(Self) -> Bool
 pub fn Value::len(Self) -> Int32?
 pub fn Value::string(String) -> Self
 pub fn Value::struct_(Map[String, Self]) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Weekday {
+  Monday
+  Tuesday
+  Wednesday
+  Thursday
+  Friday
+  Saturday
+  Sunday
+}
+pub fn Weekday::full_name(Self) -> String
+pub fn Weekday::short_name(Self) -> String
+pub fn Weekday::to_iso_number(Self) -> Int32
 
 // Type aliases
 

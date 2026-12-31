@@ -212,3 +212,43 @@ test "XML 1.0 EncName, XMLDecl placement/order, CDATA preservation, and closing 
     ),
   )
 }
+
+///|
+test "XML lexer spans, C14N canonicalization, and DOM path queries" {
+  let doc =
+    #|<?xml version="1.0" encoding="UTF-8"?>
+    #|<!-- note -->
+    #|<methodCall>
+    #|  <?pi hint?>
+    #|  <methodName>math.add</methodName>
+    #|  <params>
+    #|    <param><value><i4>10</i4></value></param>
+    #|    <param><value><i4>20</i4></value></param>
+    #|  </params>
+    #|</methodCall>
+  let tokens = @xml.tokenize(doc)
+  let summary = @xml.summarize_tokens(tokens)
+  assert_eq(summary.comments, 1)
+  assert_eq(summary.processing_instructions, 1)
+  assert_true(summary.start_tags >= 7)
+  assert_eq(summary.start_tags, summary.end_tags)
+
+  // C14N equivalence ignoring comments, PIs, and formatting
+  let compact = "<methodCall><methodName>math.add</methodName><params><param><value><i4>10</i4></value></param><param><value><i4>20</i4></value></param></params></methodCall>"
+  assert_true(@xml.xml_equivalent(doc, compact))
+  assert_eq(@xml.canonicalize_document("<empty/>"), "<empty></empty>")
+
+  // DOM path query and stats
+  let root = @xml.parse_document(doc)
+  let ints = root.select_path("params/param/value/i4")
+  assert_eq(ints.length(), 2)
+  assert_eq(ints[0].text_only(), Some("10"))
+  assert_eq(ints[1].text_only(), Some("20"))
+  assert_eq(
+    root.select_first("methodName").bind(fn(e) { e.text_only() }),
+    Some("math.add"),
+  )
+  let st = root.stats()
+  assert_eq(st.element_count, 9)
+  assert_eq(st.max_depth, 5)
+}

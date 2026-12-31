@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "Lxxbv/xmlrpc/xml"
 
 import {
@@ -6,7 +6,13 @@ import {
 }
 
 // Values
+pub fn canonicalize_document(String, options? : C14nOptions) -> String raise XmlError
+
 pub fn escape_attr(String) -> String
+
+pub fn escape_c14n_attr(String) -> String
+
+pub fn escape_c14n_text(String) -> String
 
 pub fn escape_text(String) -> String
 
@@ -15,6 +21,12 @@ pub fn is_all_xml_whitespace(String) -> Bool
 pub fn is_xml_whitespace(Char) -> Bool
 
 pub fn parse_document(String) -> XmlElement raise XmlError
+
+pub fn summarize_tokens(Array[XmlToken]) -> TokenSummary
+
+pub fn tokenize(String) -> Array[XmlToken] raise XmlError
+
+pub fn xml_equivalent(String, String, ignore_inter_element_ws? : Bool) -> Bool raise XmlError
 
 // Errors
 #derive(Eq, @debug.Debug)
@@ -37,19 +49,84 @@ pub suberror XmlError {
 
 // Types and methods
 #derive(Eq, @debug.Debug)
+pub struct C14nOptions {
+  with_comments : Bool
+  strip_inter_element_ws : Bool
+}
+pub fn C14nOptions::default() -> Self
+
+#derive(Eq, @debug.Debug)
+pub struct Span {
+  start : Int32
+  end : Int32
+  line : Int32
+  col : Int32
+}
+pub fn Span::new(Int32, Int32, Int32, Int32) -> Self
+
+#derive(Eq, @debug.Debug)
+pub struct TokenSummary {
+  total : Int32
+  start_tags : Int32
+  end_tags : Int32
+  self_closing_tags : Int32
+  text_nodes : Int32
+  comments : Int32
+  processing_instructions : Int32
+  cdata_sections : Int32
+}
+
+#derive(Eq, @debug.Debug)
+pub struct TreeStats {
+  element_count : Int32
+  text_node_count : Int32
+  max_depth : Int32
+  total_text_chars : Int32
+  unique_tag_names : Int32
+}
+
+#derive(Eq, @debug.Debug)
 pub struct XmlElement {
   name : String
   children : Array[XmlNode]
 }
 pub fn XmlElement::child_elements_strict(Self) -> Array[Self]?
+pub fn XmlElement::find_child(Self, String) -> Self?
+pub fn XmlElement::find_children(Self, String) -> Array[Self]
+pub fn XmlElement::find_descendants(Self, String) -> Array[Self]
+pub fn XmlElement::inner_text(Self) -> String
 pub fn XmlElement::new(String, Array[XmlNode]) -> Self
+pub fn XmlElement::select_first(Self, String) -> Self?
+pub fn XmlElement::select_path(Self, String) -> Array[Self]
+pub fn XmlElement::stats(Self) -> TreeStats
+pub fn XmlElement::strip_inter_element_whitespace(Self) -> Self
 pub fn XmlElement::text_only(Self) -> String?
+pub fn XmlElement::to_c14n(Self, options? : C14nOptions) -> String
 pub fn XmlElement::to_pretty_xml(Self, indent? : Int32) -> String
 pub fn XmlElement::to_xml_string(Self) -> String
+pub fn XmlElement::walk_preorder(Self, (Self, Int32) -> Unit) -> Unit
 
 #derive(Eq, @debug.Debug)
 pub(all) enum XmlNode {
   Element(XmlElement)
+  Text(String)
+}
+
+#derive(Eq, @debug.Debug)
+pub struct XmlToken {
+  kind : XmlTokenKind
+  span : Span
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum XmlTokenKind {
+  XmlDecl(String)
+  Doctype(String)
+  Comment(String)
+  ProcessingInstruction(String, String)
+  Cdata(String)
+  StartTag(String, Array[(String, String)], Bool)
+  EndTag(String)
   Text(String)
 }
 

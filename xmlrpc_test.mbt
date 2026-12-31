@@ -647,3 +647,34 @@ test "XML-RPC messages with XML 1.0 processing instructions and DOCTYPE entities
   let resp = @xmlrpc.decode_response(resp_xml)
   assert_eq(resp, @xmlrpc.MethodResponse::success(@xmlrpc.Value::string("ok!")))
 }
+
+///|
+test "DateTime calendar arithmetic, unix seconds, weekday, and extended ISO 8601" {
+  let epoch = @xmlrpc.DateTime::new(1970, 1, 1, 0, 0, 0)
+  assert_eq(epoch.to_unix_seconds(), 0L)
+  assert_eq(epoch.weekday(), @xmlrpc.Thursday)
+  assert_eq(epoch.weekday().to_iso_number(), 4)
+  assert_eq(epoch.weekday().short_name(), "Thu")
+  assert_eq(epoch.day_of_year(), 1)
+  assert_eq(@xmlrpc.DateTime::from_unix_seconds(0L), epoch)
+
+  // Negative Unix timestamp (before 1970)
+  let before = epoch.add_seconds(-1L)
+  assert_eq(before, @xmlrpc.DateTime::new(1969, 12, 31, 23, 59, 59))
+  assert_eq(before.weekday(), @xmlrpc.Wednesday)
+  assert_eq(before.day_of_year(), 365)
+
+  // Leap year arithmetic: 2024-02-28 + 1 day = 2024-02-29
+  let feb28 = @xmlrpc.DateTime::new(2024, 2, 28, 12, 30, 45)
+  let feb29 = feb28.add_days(1)
+  assert_eq(feb29, @xmlrpc.DateTime::new(2024, 2, 29, 12, 30, 45))
+  assert_true(feb29.is_leap_year())
+  assert_eq(feb29.days_in_current_month(), 29)
+  assert_eq(feb29.diff_seconds(feb28), 86400L)
+  assert_eq(feb29.to_extended_iso8601(), "2024-02-29T12:30:45")
+  assert_eq(@xmlrpc.DateTime::parse_extended("2024-02-29T12:30:45"), feb29)
+  assert_eq(feb29.date_string(), "2024-02-29")
+  assert_eq(feb29.time_string(), "12:30:45")
+  assert_true(feb29.is_same_date(feb29.start_of_day()))
+  assert_true(feb29.is_between(feb29.start_of_day(), feb29.end_of_day()))
+}

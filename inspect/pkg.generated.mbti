@@ -1,0 +1,85 @@
+// Generated file, DON'T EDIT IT
+package "Lxxbv/xmlrpc/inspect"
+
+import {
+  "Lxxbv/xmlrpc",
+  "Lxxbv/xmlrpc/xml",
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn audit_xml_message(String) -> AuditReport
+
+pub fn canonicalize_call(String) -> String raise @xmlrpc.XmlRpcError
+
+pub fn canonicalize_response(String) -> String raise @xmlrpc.XmlRpcError
+
+pub fn diff_calls(@xmlrpc.MethodCall, @xmlrpc.MethodCall) -> DiffReport
+
+pub fn diff_responses(@xmlrpc.MethodResponse, @xmlrpc.MethodResponse) -> DiffReport
+
+pub fn diff_values(@xmlrpc.Value, @xmlrpc.Value) -> DiffReport
+
+pub fn fingerprint_call(@xmlrpc.MethodCall) -> String
+
+pub fn fingerprint_response(@xmlrpc.MethodResponse) -> String
+
+pub fn fingerprint_value(@xmlrpc.Value) -> String
+
+pub fn profile_value(@xmlrpc.Value) -> ValueProfile
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub struct AuditReport {
+  root_kind : String
+  valid_xmlrpc : Bool
+  error_message : String?
+  xml_stats : @xml.TreeStats?
+  value_profile : ValueProfile?
+  notes : Array[String]
+}
+
+#derive(Eq, @debug.Debug)
+pub struct DiffEntry {
+  path : String
+  kind : DiffKind
+  left : String
+  right : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum DiffKind {
+  Added
+  Removed
+  TypeChanged
+  ValueChanged
+}
+
+#derive(Eq, @debug.Debug)
+pub struct DiffReport {
+  entries : Array[DiffEntry]
+}
+pub fn DiffReport::format(Self) -> String
+pub fn DiffReport::is_equal(Self) -> Bool
+
+#derive(Eq, @debug.Debug)
+pub struct ValueProfile {
+  total_nodes : Int32
+  max_depth : Int32
+  int_count : Int32
+  bool_count : Int32
+  string_count : Int32
+  double_count : Int32
+  datetime_count : Int32
+  base64_count : Int32
+  array_count : Int32
+  struct_count : Int32
+  total_string_chars : Int32
+  total_base64_bytes : Int32
+}
+
+// Type aliases
+
+// Traits

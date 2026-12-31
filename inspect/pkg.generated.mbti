@@ -14,6 +14,10 @@ pub fn canonicalize_call(String) -> String raise @xmlrpc.XmlRpcError
 
 pub fn canonicalize_response(String) -> String raise @xmlrpc.XmlRpcError
 
+pub fn compare_call_wire(String, String) -> String raise @xmlrpc.XmlRpcError
+
+pub fn compare_response_wire(String, String) -> String raise @xmlrpc.XmlRpcError
+
 pub fn diff_calls(@xmlrpc.MethodCall, @xmlrpc.MethodCall) -> DiffReport
 
 pub fn diff_responses(@xmlrpc.MethodResponse, @xmlrpc.MethodResponse) -> DiffReport
@@ -25,6 +29,8 @@ pub fn fingerprint_call(@xmlrpc.MethodCall) -> String
 pub fn fingerprint_response(@xmlrpc.MethodResponse) -> String
 
 pub fn fingerprint_value(@xmlrpc.Value) -> String
+
+pub fn format_wire_report(String) -> String
 
 pub fn profile_value(@xmlrpc.Value) -> ValueProfile
 

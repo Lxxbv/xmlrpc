@@ -13,6 +13,8 @@ pub fn generate_idl_summary(ServiceSchema) -> String
 
 pub fn generate_markdown_doc(ServiceSchema) -> String
 
+pub fn parse_idl(String) -> ServiceSchema raise IdlParseError
+
 pub fn validate_call(@xmlrpc.MethodCall, ServiceSchema) -> ValidationReport
 
 pub fn validate_response(@xmlrpc.MethodResponse, MethodSignature) -> ValidationReport
@@ -20,6 +22,12 @@ pub fn validate_response(@xmlrpc.MethodResponse, MethodSignature) -> ValidationR
 pub fn validate_value(@xmlrpc.Value, TypeSpec) -> ValidationReport
 
 // Errors
+#derive(Eq, @debug.Debug)
+pub(all) suberror IdlParseError {
+  UnexpectedToken(Int32, String)
+  UnexpectedEof(String)
+  InvalidMethodName(String)
+}
 
 // Types and methods
 #derive(Eq, @debug.Debug)

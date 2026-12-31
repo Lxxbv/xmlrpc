@@ -46,3 +46,14 @@ test "audit_xml_message and order-independent semantic fingerprints" {
   assert_eq(@inspect.fingerprint_call(c1), @inspect.fingerprint_call(c2))
   assert_eq(@inspect.canonicalize_call(xml1), @inspect.canonicalize_call(xml2))
 }
+
+///|
+test "format_wire_report and compare_call_wire" {
+  let xml1 = "<methodCall><methodName>ping</methodName><params><param><value><int>7</int></value></param></params></methodCall>"
+  let xml2 = "<methodCall><methodName>ping</methodName><params><param><value><i4>7</i4></value></param></params></methodCall>"
+  let rep = @inspect.format_wire_report(xml1)
+  assert_true(rep.contains("Valid XML-RPC: YES"))
+  assert_true(rep.contains("Method Name  : ping"))
+  let cmp = @inspect.compare_call_wire(xml1, xml2)
+  assert_true(cmp.contains("IDENTICAL"))
+}

@@ -92,3 +92,26 @@ test "schema docgen and breaking change diff" {
   assert_true(!d23.is_backward_compatible())
   assert_eq(d23.breaking_count(), 2)
 }
+
+///|
+test "parse_idl round-trips with generate_idl_summary and validates calls" {
+  let idl =
+    #|// Sample XML-RPC Service IDL
+    #|service Inventory version "2.1.0" {
+    #|  /* Query item details */
+    #|  method items.get(id: i4, tags: array<string>) -> struct{ name: string, price: double, note?: string };
+    #|  method items.ping() -> boolean | i4;
+    #|}
+  let parsed = @schema.parse_idl(idl)
+  assert_eq(parsed.service_name, "Inventory")
+  assert_eq(parsed.version, "2.1.0")
+  assert_eq(parsed.methods.length(), 2)
+
+  let call = @xmlrpc.MethodCall::new("items.get", [
+    @xmlrpc.Value::int(7),
+    @xmlrpc.Value::array([@xmlrpc.Value::string("new")]),
+  ])
+  assert_true(@schema.validate_call(call, parsed).is_valid())
+  let summary = @schema.generate_idl_summary(parsed)
+  assert_true(summary.contains("service Inventory version \"2.1.0\""))
+}

@@ -1,0 +1,130 @@
+// Generated file, DON'T EDIT IT
+package "Lxxbv/xmlrpc/batch"
+
+import {
+  "Lxxbv/xmlrpc",
+  "Lxxbv/xmlrpc/rpc",
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn execute_batch(@rpc.Client, CallBatch, strategy? : BatchStrategy) -> BatchReport
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub struct AttemptRecord {
+  attempt : Int32
+  succeeded : Bool
+  delay_before_ms : Int32
+  error_summary : String?
+}
+
+#derive(Eq, @debug.Debug)
+pub struct BatchItemResult {
+  index : Int32
+  method_name : String
+  outcome : Result[@xmlrpc.Value, @rpc.ClientError]
+}
+
+#derive(Eq, @debug.Debug)
+pub struct BatchReport {
+  results : Array[BatchItemResult]
+  succeeded : Int32
+  failed : Int32
+  skipped : Int32
+}
+pub fn BatchReport::all_succeeded(Self) -> Bool
+pub fn BatchReport::format_summary(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) enum BatchStrategy {
+  FailFast
+  ContinueOnError
+}
+
+pub struct CacheEntry {
+  method_name : String
+  value : @xmlrpc.Value
+  expires_at_ms : Int64
+  mut last_used_tick : Int64
+}
+
+#derive(Eq, @debug.Debug)
+pub struct CacheStats {
+  mut hits : Int32
+  mut misses : Int32
+  mut evictions : Int32
+  mut expirations : Int32
+  mut invalidations : Int32
+}
+pub fn CacheStats::new() -> Self
+
+pub struct CachedClient {
+  client : @rpc.Client
+  cache : ResponseCache
+  cacheable_methods : Map[String, Bool]
+  now_fn : () -> Int64
+}
+pub fn CachedClient::call(Self, String, Array[@xmlrpc.Value]) -> @xmlrpc.Value raise @rpc.ClientError
+pub fn CachedClient::new(@rpc.Client, ResponseCache, Array[String], () -> Int64) -> Self
+
+pub struct CallBatch {
+  calls : Array[@xmlrpc.MethodCall]
+}
+pub fn CallBatch::add(Self, String, Array[@xmlrpc.Value]) -> Self
+pub fn CallBatch::add_call(Self, @xmlrpc.MethodCall) -> Self
+pub fn CallBatch::len(Self) -> Int32
+pub fn CallBatch::new() -> Self
+
+pub struct ResponseCache {
+  max_entries : Int32
+  ttl_ms : Int64
+  entries : Map[String, CacheEntry]
+  mut tick : Int64
+  stats : CacheStats
+}
+pub fn ResponseCache::clear(Self) -> Unit
+pub fn ResponseCache::get(Self, @xmlrpc.MethodCall, Int64) -> @xmlrpc.Value?
+pub fn ResponseCache::invalidate_method(Self, String) -> Int32
+pub fn ResponseCache::len(Self) -> Int32
+pub fn ResponseCache::new(max_entries? : Int32, ttl_ms? : Int64) -> Self
+pub fn ResponseCache::prune_expired(Self, Int64) -> Int32
+pub fn ResponseCache::put(Self, @xmlrpc.MethodCall, @xmlrpc.Value, Int64) -> Unit
+pub fn ResponseCache::stats(Self) -> CacheStats
+
+#derive(Eq, @debug.Debug)
+pub struct RetryOutcome {
+  result : Result[@xmlrpc.Value, @rpc.ClientError]
+  attempts : Array[AttemptRecord]
+  total_delay_ms : Int32
+}
+pub fn RetryOutcome::attempt_count(Self) -> Int32
+
+#derive(Eq, @debug.Debug)
+pub(all) struct RetryPolicy {
+  max_attempts : Int32
+  initial_delay_ms : Int32
+  max_delay_ms : Int32
+  backoff_factor : Int32
+  retry_on_transport_error : Bool
+  retryable_fault_codes : Array[Int32]
+}
+pub fn RetryPolicy::compute_delay_ms(Self, Int32) -> Int32
+pub fn RetryPolicy::default() -> Self
+pub fn RetryPolicy::no_retry() -> Self
+pub fn RetryPolicy::should_retry(Self, @rpc.ClientError) -> Bool
+
+pub struct RetryingClient {
+  client : @rpc.Client
+  policy : RetryPolicy
+  on_sleep : (Int32) -> Unit
+}
+pub fn RetryingClient::call(Self, String, Array[@xmlrpc.Value]) -> @xmlrpc.Value raise @rpc.ClientError
+pub fn RetryingClient::call_with_report(Self, String, Array[@xmlrpc.Value]) -> RetryOutcome
+pub fn RetryingClient::new(@rpc.Client, policy? : RetryPolicy, on_sleep? : (Int32) -> Unit) -> Self
+
+// Type aliases
+
+// Traits

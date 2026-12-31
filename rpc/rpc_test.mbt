@@ -137,3 +137,85 @@ test "typed parameter extraction helpers" {
   assert_true(@rpc.expect_string(params, 0) is Err(_))
   assert_true(@rpc.expect_int(params, 99) is Err(_))
 }
+
+///|
+test "middleware pipeline ACL, max_params, metrics, and trace" {
+  let d = @rpc.Dispatcher::new()
+  d.register_value("pub.echo", fn(params) {
+    match @rpc.expect_string(params, 0) {
+      Ok(s) => Ok(@xmlrpc.Value::string(s))
+      Err(f) => Err(f)
+    }
+  })
+  d.register_value("admin.reset", fn(_) { Ok(@xmlrpc.Value::bool(true)) })
+
+  let metrics = @rpc.MetricsCollector::new()
+  let traces : Array[@rpc.CallTrace] = []
+  let pipe = @rpc.MiddlewarePipeline::new(d)
+  pipe.use_layer(@rpc.metrics_middleware(metrics))
+  pipe.use_layer(@rpc.trace_middleware(traces))
+  pipe.use_layer(@rpc.denylist_middleware(["admin.reset"]))
+  pipe.use_layer(@rpc.max_params_middleware(2))
+
+  let ok_resp = pipe.dispatch_call(
+    @rpc.CallBuilder::new("pub.echo").string("hi").build(),
+  )
+  assert_eq(
+    ok_resp,
+    @xmlrpc.MethodResponse::success(@xmlrpc.Value::string("hi")),
+  )
+
+  // Denied method
+  let denied = pipe.dispatch_call(@rpc.CallBuilder::new("admin.reset").build())
+  assert_true(denied.is_fault())
+
+  // Exceeds max_params
+  let too_many = pipe.dispatch_call(
+    @rpc.CallBuilder::new("pub.echo").int(1).int(2).int(3).build(),
+  )
+  assert_true(too_many.is_fault())
+
+  assert_eq(metrics.total_calls, 3)
+  assert_eq(metrics.total_success, 1)
+  assert_eq(metrics.total_faults, 2)
+  assert_eq(traces.length(), 3)
+}
+
+///|
+test "cassette recording, deterministic replay, and StructBuilder/StructReader" {
+  let d = @rpc.Dispatcher::new()
+  d.register_value("order.total", fn(params) {
+    match params[0] {
+      v =>
+        match @rpc.StructReader::from_value(v) {
+          Err(f) => Err(f)
+          Ok(r) =>
+            match (r.req_int("qty"), r.req_double("unit_price")) {
+              (Ok(q), Ok(p)) => Ok(@xmlrpc.Value::double(q.to_double() * p))
+              (Err(f), _) => Err(f)
+              (_, Err(f)) => Err(f)
+            }
+        }
+    }
+  })
+
+  let cassette = @rpc.Cassette::new("order-flow")
+  let rec_client = @rpc.make_recording_client(cassette, fn(req) {
+    Ok(d.handle_xml(req))
+  })
+  let payload = @rpc.StructBuilder::new()
+    .int("qty", 4)
+    .double("unit_price", 2.5)
+    .string("note", "rush")
+    .build()
+  let live_res = rec_client.call("order.total", [payload])
+  assert_eq(live_res, @xmlrpc.Value::double(10.0))
+  assert_eq(cassette.len(), 1)
+
+  // Offline deterministic replay
+  let session = @rpc.ReplaySession::new(cassette, strict_request_match=true)
+  let replay_client = session.to_client()
+  let replayed_res = replay_client.call("order.total", [payload])
+  assert_eq(replayed_res, live_res)
+  assert_true(session.is_exhausted())
+}

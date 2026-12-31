@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "Lxxbv/xmlrpc/rpc"
 
 import {
@@ -16,6 +16,10 @@ pub const FAULT_INVALID_REQUEST : Int32 = -32600
 pub const FAULT_METHOD_NOT_FOUND : Int32 = -32601
 
 pub const FAULT_PARSE_ERROR : Int32 = -32700
+
+pub fn allowlist_middleware(Array[String]) -> Middleware
+
+pub fn denylist_middleware(Array[String]) -> Middleware
 
 pub fn expect_arity(Array[@xmlrpc.Value], Int32) -> Result[Unit, @xmlrpc.Fault]
 
@@ -35,6 +39,14 @@ pub fn expect_string(Array[@xmlrpc.Value], Int32) -> Result[String, @xmlrpc.Faul
 
 pub fn expect_struct(Array[@xmlrpc.Value], Int32) -> Result[Map[String, @xmlrpc.Value], @xmlrpc.Fault]
 
+pub fn make_recording_client(Cassette, (String) -> Result[String, String]) -> Client
+
+pub fn max_params_middleware(Int32) -> Middleware
+
+pub fn metrics_middleware(MetricsCollector) -> Middleware
+
+pub fn trace_middleware(Array[CallTrace]) -> Middleware
+
 // Errors
 #derive(Eq, @debug.Debug)
 pub(all) suberror ClientError {
@@ -44,6 +56,46 @@ pub(all) suberror ClientError {
 }
 
 // Types and methods
+pub struct ArrayBuilder {
+  items : Array[@xmlrpc.Value]
+}
+pub fn ArrayBuilder::bool(Self, Bool) -> Self
+pub fn ArrayBuilder::build(Self) -> @xmlrpc.Value
+pub fn ArrayBuilder::double(Self, Double) -> Self
+pub fn ArrayBuilder::int(Self, Int32) -> Self
+pub fn ArrayBuilder::new() -> Self
+pub fn ArrayBuilder::string(Self, String) -> Self
+pub fn ArrayBuilder::value(Self, @xmlrpc.Value) -> Self
+
+pub struct CallBuilder {
+  method_name : String
+  params : Array[@xmlrpc.Value]
+}
+pub fn CallBuilder::bool(Self, Bool) -> Self
+pub fn CallBuilder::build(Self) -> @xmlrpc.MethodCall
+pub fn CallBuilder::double(Self, Double) -> Self
+pub fn CallBuilder::int(Self, Int32) -> Self
+pub fn CallBuilder::new(String) -> Self
+pub fn CallBuilder::string(Self, String) -> Self
+pub fn CallBuilder::value(Self, @xmlrpc.Value) -> Self
+
+#derive(Eq, @debug.Debug)
+pub struct CallTrace {
+  method_name : String
+  param_count : Int32
+  succeeded : Bool
+  fault_code : Int32?
+}
+
+#derive(Eq, @debug.Debug)
+pub struct Cassette {
+  name : String
+  exchanges : Array[RecordedExchange]
+}
+pub fn Cassette::add_exchange(Self, String, String, String) -> Unit
+pub fn Cassette::len(Self) -> Int32
+pub fn Cassette::new(String) -> Self
+
 pub struct Client {
   transport : (String) -> Result[String, String]
 }
@@ -64,6 +116,80 @@ pub fn Dispatcher::register(Self, String, (Array[@xmlrpc.Value]) -> @xmlrpc.Meth
 pub fn Dispatcher::register_value(Self, String, (Array[@xmlrpc.Value]) -> Result[@xmlrpc.Value, @xmlrpc.Fault]) -> Unit raise @xmlrpc.XmlRpcError
 pub fn Dispatcher::registered_methods(Self) -> Array[String]
 pub fn Dispatcher::unregister(Self, String) -> Bool
+
+#derive(Eq, @debug.Debug)
+pub struct MethodMetrics {
+  mut total_calls : Int32
+  mut success_count : Int32
+  mut fault_count : Int32
+}
+pub fn MethodMetrics::new() -> Self
+
+pub struct MetricsCollector {
+  mut total_calls : Int32
+  mut total_success : Int32
+  mut total_faults : Int32
+  per_method : Map[String, MethodMetrics]
+}
+pub fn MetricsCollector::for_method(Self, String) -> MethodMetrics?
+pub fn MetricsCollector::new() -> Self
+pub fn MetricsCollector::record(Self, String, @xmlrpc.MethodResponse) -> Unit
+
+pub struct Middleware {
+  name : String
+  apply : (@xmlrpc.MethodCall, (@xmlrpc.MethodCall) -> @xmlrpc.MethodResponse) -> @xmlrpc.MethodResponse
+}
+pub fn Middleware::new(String, (@xmlrpc.MethodCall, (@xmlrpc.MethodCall) -> @xmlrpc.MethodResponse) -> @xmlrpc.MethodResponse) -> Self
+
+pub struct MiddlewarePipeline {
+  dispatcher : Dispatcher
+  middlewares : Array[Middleware]
+}
+pub fn MiddlewarePipeline::dispatch_call(Self, @xmlrpc.MethodCall) -> @xmlrpc.MethodResponse
+pub fn MiddlewarePipeline::handle_xml(Self, String) -> String
+pub fn MiddlewarePipeline::new(Dispatcher) -> Self
+pub fn MiddlewarePipeline::use_layer(Self, Middleware) -> Unit
+
+#derive(Eq, @debug.Debug)
+pub struct RecordedExchange {
+  method_name : String
+  request_xml : String
+  response_xml : String
+}
+
+pub struct ReplaySession {
+  cassette : Cassette
+  mut cursor : Int32
+  strict_request_match : Bool
+}
+pub fn ReplaySession::is_exhausted(Self) -> Bool
+pub fn ReplaySession::new(Cassette, strict_request_match? : Bool) -> Self
+pub fn ReplaySession::remaining(Self) -> Int32
+pub fn ReplaySession::to_client(Self) -> Client
+
+pub struct StructBuilder {
+  fields : Map[String, @xmlrpc.Value]
+}
+pub fn StructBuilder::base64(Self, String, Bytes) -> Self
+pub fn StructBuilder::bool(Self, String, Bool) -> Self
+pub fn StructBuilder::build(Self) -> @xmlrpc.Value
+pub fn StructBuilder::datetime(Self, String, @xmlrpc.DateTime) -> Self
+pub fn StructBuilder::double(Self, String, Double) -> Self
+pub fn StructBuilder::int(Self, String, Int32) -> Self
+pub fn StructBuilder::new() -> Self
+pub fn StructBuilder::string(Self, String, String) -> Self
+pub fn StructBuilder::value(Self, String, @xmlrpc.Value) -> Self
+
+pub struct StructReader {
+  map : Map[String, @xmlrpc.Value]
+}
+pub fn StructReader::from_value(@xmlrpc.Value) -> Result[Self, @xmlrpc.Fault]
+pub fn StructReader::opt_int(Self, String) -> Result[Int32?, @xmlrpc.Fault]
+pub fn StructReader::opt_string(Self, String) -> Result[String?, @xmlrpc.Fault]
+pub fn StructReader::req_bool(Self, String) -> Result[Bool, @xmlrpc.Fault]
+pub fn StructReader::req_double(Self, String) -> Result[Double, @xmlrpc.Fault]
+pub fn StructReader::req_int(Self, String) -> Result[Int32, @xmlrpc.Fault]
+pub fn StructReader::req_string(Self, String) -> Result[String, @xmlrpc.Fault]
 
 // Type aliases
 
